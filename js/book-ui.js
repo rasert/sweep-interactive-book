@@ -1,0 +1,1119 @@
+/*
+ * book-ui.js — Controlador de UI stateless para o SWeeP Interactive Book (100% offline via file://).
+ * Depende de window.JLLabEngine e window.SWeePEngine carregados previamente via <script defer>.
+ */
+(function () {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+
+  function createSvgEl(tag, attrs, textContent) {
+    var el = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      var keys = Object.keys(attrs);
+      for (var i = 0; i < keys.length; i++) {
+        el.setAttribute(keys[i], String(attrs[keys[i]]));
+      }
+    }
+    if (textContent !== undefined && textContent !== null) {
+      el.textContent = String(textContent);
+    }
+    return el;
+  }
+
+  function clearNode(node) {
+    while (node.firstChild) {
+      node.removeChild(node.firstChild);
+    }
+  }
+
+  function formatPt(num, digits) {
+    return Number(num).toFixed(digits).replace('.', ',');
+  }
+
+  /* 1. Barra de progresso fallback (somente quando scroll-driven CSS não for suportado) */
+  function initReadingProgress() {
+    var fill = document.querySelector('.reading-progress-fill');
+    if (!fill) return;
+    if (typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('animation-timeline', 'scroll()')) {
+      return;
+    }
+    var update = function () {
+      var scrollable = document.documentElement.scrollHeight - window.innerHeight;
+      var ratio = scrollable > 0 ? Math.min(1, Math.max(0, window.scrollY / scrollable)) : 0;
+      fill.style.transform = 'scaleX(' + ratio.toFixed(4) + ')';
+    };
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update, { passive: true });
+    update();
+  }
+
+  /* 2. Scrollspy acessível (.active + aria-current + guarda do rodapé para #quadro-llm) */
+  function initScrollspy() {
+    var navLinks = Array.prototype.slice.call(document.querySelectorAll('.chapter-nav a[href^="#"]'));
+    if (!navLinks.length) return;
+
+    var entries = [];
+    for (var i = 0; i < navLinks.length; i++) {
+      var href = navLinks[i].getAttribute('href');
+      var target = href ? document.querySelector(href) : null;
+      if (target) entries.push({ link: navLinks[i], section: target, id: href.slice(1) });
+    }
+    if (!entries.length) return;
+
+    function setActiveId(activeId) {
+      for (var k = 0; k < entries.length; k++) {
+        var isMatch = entries[k].id === activeId;
+        entries[k].link.classList.toggle('active', isMatch);
+        entries[k].link.setAttribute('aria-current', isMatch ? 'true' : 'false');
+        if (isMatch && typeof entries[k].link.scrollIntoView === 'function') {
+          var navRect = entries[k].link.closest('.chapter-nav')?.getBoundingClientRect();
+          var linkRect = entries[k].link.getBoundingClientRect();
+          if (navRect && (linkRect.top < navRect.top + 8 || linkRect.bottom > navRect.bottom - 8)) {
+            entries[k].link.scrollIntoView({ block: 'nearest' });
+          }
+        }
+      }
+    }
+
+    var tickPending = false;
+    function updateActive() {
+      tickPending = false;
+      var atBottom = (window.scrollY + window.innerHeight) >= (document.documentElement.scrollHeight - 4);
+      if (atBottom) {
+        setActiveId(entries[entries.length - 1].id);
+        return;
+      }
+
+      var threshold = window.innerHeight * 0.28;
+      var chosen = entries[0].id;
+      for (var i = 0; i < entries.length; i++) {
+        var rect = entries[i].section.getBoundingClientRect();
+        if (rect.top <= threshold) {
+          chosen = entries[i].id;
+        }
+      }
+      setActiveId(chosen);
+    }
+
+    function onScroll() {
+      if (!tickPending) {
+        tickPending = true;
+        window.requestAnimationFrame(updateActive);
+      }
+    }
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    updateActive();
+  }
+
+  /* 3. Alternadores declarativos (#d01, #d08, #d11) */
+  function initToggleGroups() {
+    var groups = document.querySelectorAll('[data-toggle-group]');
+    for (var g = 0; g < groups.length; g++) {
+      (function (group) {
+        var buttons = Array.prototype.slice.call(group.querySelectorAll('[data-state]'));
+        var panels = Array.prototype.slice.call(group.querySelectorAll('[data-panel]'));
+
+        function selectState(stateName) {
+          for (var i = 0; i < buttons.length; i++) {
+            var active = buttons[i].getAttribute('data-state') === stateName;
+            buttons[i].setAttribute('aria-pressed', active ? 'true' : 'false');
+            buttons[i].classList.toggle('active', active);
+          }
+          for (var j = 0; j < panels.length; j++) {
+            var show = panels[j].getAttribute('data-panel') === stateName;
+            if (show) panels[j].removeAttribute('hidden');
+            else panels[j].setAttribute('hidden', '');
+          }
+        }
+
+        for (var b = 0; b < buttons.length; b++) {
+          buttons[b].addEventListener('click', function (ev) {
+            selectState(ev.currentTarget.getAttribute('data-state'));
+          });
+        }
+      })(groups[g]);
+    }
+  }
+
+  /* 4. Laboratório Interativo de Alta Dimensão (JL) */
+  function initJLLab() {
+    var widget = document.querySelector('[data-widget="jl-lab"]');
+    if (!widget || !window.JLLabEngine) return;
+
+    var engine = window.JLLabEngine;
+    var uSlider = widget.querySelector('[data-jl-param="u"]');
+    var vSlider = widget.querySelector('[data-jl-param="v"]');
+    var nSlider = widget.querySelector('[data-jl-param="n"]');
+    var epsSlider = widget.querySelector('[data-jl-param="eps"]');
+
+    var uValEl = widget.querySelector('[data-jl-val="u"]');
+    var vValEl = widget.querySelector('[data-jl-val="v"]');
+    var nValEl = widget.querySelector('[data-jl-val="n"]');
+    var epsValEl = widget.querySelector('[data-jl-val="eps"]');
+
+    var meanDegEl = widget.querySelector('[data-testid="jl-mean-deg"]');
+    var orthoErrEl = widget.querySelector('[data-testid="jl-ortho-err"]');
+    var withinBandEl = widget.querySelector('[data-testid="jl-within-band"]');
+    var scaleFactorEl = widget.querySelector('[data-testid="jl-scale-factor"]');
+
+    var histSvg = widget.querySelector('[data-testid="jl-hist-svg"]');
+    var scatterSvg = widget.querySelector('[data-testid="jl-scatter-svg"]');
+    var resetBtn = widget.querySelector('[data-testid="jl-reset"]');
+
+    function clampVForU(uVal) {
+      var maxAllowed = Math.min(engine.LIMITS.vMax, uVal - 1);
+      vSlider.max = String(maxAllowed);
+      if (Number(vSlider.value) > maxAllowed) {
+        vSlider.value = String(maxAllowed);
+      }
+    }
+
+    function renderHistogram(res) {
+      if (!histSvg) return;
+      clearNode(histSvg);
+
+      var W = 580;
+      var H = 280;
+      var padL = 52;
+      var padR = 24;
+      var padT = 30;
+      var padB = 46;
+      var plotW = W - padL - padR;
+      var plotH = H - padT - padB;
+
+      histSvg.appendChild(createSvgEl('rect', {
+        x: 0, y: 0, width: W, height: H, rx: 10, fill: '#f8fafc'
+      }));
+
+      var counts = res.angleHistogram.counts;
+      var maxCount = Math.max.apply(null, counts.concat([1]));
+
+      // Grades horizontais
+      for (var g = 0; g <= 4; g++) {
+        var gy = padT + plotH - (g / 4) * plotH;
+        histSvg.appendChild(createSvgEl('line', {
+          x1: padL, y1: gy, x2: W - padR, y2: gy,
+          stroke: '#e2e8f0', 'stroke-width': 1
+        }));
+        var tickVal = Math.round((g / 4) * maxCount);
+        histSvg.appendChild(createSvgEl('text', {
+          x: padL - 8, y: gy + 4, 'text-anchor': 'end',
+          'font-size': 11, fill: '#64748b'
+        }, tickVal));
+      }
+
+      // Barras (18 faixas de 10 graus)
+      var barW = plotW / counts.length;
+      for (var k = 0; k < counts.length; k++) {
+        var bh = (counts[k] / maxCount) * plotH;
+        var bx = padL + k * barW + 2;
+        var by = padT + plotH - bh;
+        var isCenter = k === 8 || k === 9;
+        histSvg.appendChild(createSvgEl('rect', {
+          x: bx.toFixed(1),
+          y: by.toFixed(1),
+          width: Math.max(4, barW - 4).toFixed(1),
+          height: bh.toFixed(1),
+          rx: 3,
+          fill: isCenter ? '#0f766e' : '#3b82f6',
+          opacity: isCenter ? '0.95' : '0.78'
+        }));
+      }
+
+      // Linha de referência 90 graus (meio entre 0 e 180)
+      var x90 = padL + plotW * 0.5;
+      histSvg.appendChild(createSvgEl('line', {
+        x1: x90, y1: padT - 4, x2: x90, y2: padT + plotH,
+        stroke: '#dc2626', 'stroke-width': 2, 'stroke-dasharray': '5 4'
+      }));
+      histSvg.appendChild(createSvgEl('text', {
+        x: x90, y: 18, 'text-anchor': 'middle',
+        'font-size': 12, 'font-weight': 'bold', fill: '#dc2626'
+      }, '90° (ortogonal) | μ = ' + formatPt(res.angleHistogram.meanDeg, 1) + '°'));
+
+      // Eixo X
+      histSvg.appendChild(createSvgEl('line', {
+        x1: padL, y1: padT + plotH, x2: W - padR, y2: padT + plotH,
+        stroke: '#475569', 'stroke-width': 1.5
+      }));
+
+      var degTicks = [0, 30, 60, 90, 120, 150, 180];
+      for (var t = 0; t < degTicks.length; t++) {
+        var tx = padL + (degTicks[t] / 180) * plotW;
+        histSvg.appendChild(createSvgEl('text', {
+          x: tx, y: padT + plotH + 18, 'text-anchor': 'middle',
+          'font-size': 11, fill: '#475569'
+        }, degTicks[t] + '°'));
+      }
+      histSvg.appendChild(createSvgEl('text', {
+        x: padL + plotW / 2, y: H - 8, 'text-anchor': 'middle',
+        'font-size': 11, fill: '#475569', 'font-weight': 'bold'
+      }, 'Ângulo entre pares de vetores em R^u'));
+    }
+
+    function renderScatter(res) {
+      if (!scatterSvg) return;
+      clearNode(scatterSvg);
+
+      var W = 580;
+      var H = 280;
+      var padL = 54;
+      var padR = 24;
+      var padT = 30;
+      var padB = 46;
+      var plotW = W - padL - padR;
+      var plotH = H - padT - padB;
+
+      scatterSvg.appendChild(createSvgEl('rect', {
+        x: 0, y: 0, width: W, height: H, rx: 10, fill: '#f8fafc'
+      }));
+
+      var pairs = res.pairRatios;
+      var minOrig = Infinity;
+      var maxOrig = -Infinity;
+      for (var i = 0; i < pairs.length; i++) {
+        if (pairs[i].origDist < minOrig) minOrig = pairs[i].origDist;
+        if (pairs[i].origDist > maxOrig) maxOrig = pairs[i].origDist;
+      }
+      if (!Number.isFinite(minOrig) || maxOrig <= minOrig) {
+        minOrig = 0;
+        maxOrig = 1;
+      }
+      var xPad = (maxOrig - minOrig) * 0.06;
+      var xMin = Math.max(0, minOrig - xPad);
+      var xMax = maxOrig + xPad;
+      var yMin = 0.0;
+      var yMax = 2.0;
+
+      var mapX = function (x) {
+        return padL + ((x - xMin) / (xMax - xMin)) * plotW;
+      };
+      var mapY = function (y) {
+        var yc = Math.max(yMin, Math.min(yMax, y));
+        return padT + plotH - ((yc - yMin) / (yMax - yMin)) * plotH;
+      };
+
+      // Banda JL [1 - eps, 1 + eps]
+      var eps = res.params.eps;
+      var yBandTop = mapY(1 + eps);
+      var yBandBot = mapY(1 - eps);
+      scatterSvg.appendChild(createSvgEl('rect', {
+        x: padL,
+        y: yBandTop,
+        width: plotW,
+        height: Math.max(2, yBandBot - yBandTop),
+        fill: '#0f766e',
+        opacity: '0.14'
+      }));
+
+      // Linha y = 1.0 (isometria ideal)
+      var yOne = mapY(1.0);
+      scatterSvg.appendChild(createSvgEl('line', {
+        x1: padL, y1: yOne, x2: W - padR, y2: yOne,
+        stroke: '#0f766e', 'stroke-width': 1.8, 'stroke-dasharray': '5 4'
+      }));
+
+      // Ticks Y
+      var yTicks = [0.0, 0.5, 1.0, 1.5, 2.0];
+      for (var yt = 0; yt < yTicks.length; yt++) {
+        var py = mapY(yTicks[yt]);
+        scatterSvg.appendChild(createSvgEl('line', {
+          x1: padL, y1: py, x2: W - padR, y2: py,
+          stroke: '#e2e8f0', 'stroke-width': yt === 0 ? 1.5 : 1
+        }));
+        scatterSvg.appendChild(createSvgEl('text', {
+          x: padL - 8, y: py + 4, 'text-anchor': 'end',
+          'font-size': 11, fill: '#475569'
+        }, yTicks[yt].toFixed(1)));
+      }
+
+      // Pontos dos pares
+      for (var p = 0; p < pairs.length; p++) {
+        var pair = pairs[p];
+        scatterSvg.appendChild(createSvgEl('circle', {
+          cx: mapX(pair.origDist).toFixed(1),
+          cy: mapY(pair.ratio).toFixed(1),
+          r: 3.3,
+          fill: pair.withinBand ? '#059669' : '#ea580c',
+          opacity: '0.84'
+        }));
+      }
+
+      scatterSvg.appendChild(createSvgEl('text', {
+        x: W / 2, y: 18, 'text-anchor': 'middle',
+        'font-size': 12, 'font-weight': 'bold', fill: '#0f766e'
+      }, 'Banda JL [1 − ε, 1 + ε] = [' + formatPt(1 - eps, 2) + ', ' + formatPt(1 + eps, 2) + '] | Dentro: ' + formatPt(res.withinBandFraction * 100, 1) + '%'));
+
+      // Eixo X
+      scatterSvg.appendChild(createSvgEl('line', {
+        x1: padL, y1: padT + plotH, x2: W - padR, y2: padT + plotH,
+        stroke: '#475569', 'stroke-width': 1.5
+      }));
+      scatterSvg.appendChild(createSvgEl('text', {
+        x: padL, y: padT + plotH + 17, 'text-anchor': 'start',
+        'font-size': 10.5, fill: '#64748b'
+      }, formatPt(xMin, 1)));
+      scatterSvg.appendChild(createSvgEl('text', {
+        x: W - padR, y: padT + plotH + 17, 'text-anchor': 'end',
+        'font-size': 10.5, fill: '#64748b'
+      }, formatPt(xMax, 1)));
+      scatterSvg.appendChild(createSvgEl('text', {
+        x: padL + plotW / 2, y: H - 8, 'text-anchor': 'middle',
+        'font-size': 11, fill: '#475569', 'font-weight': 'bold'
+      }, 'Distância original ||xᵢ − xⱼ|| em R^u (eixo Y = razão compensada)'));
+    }
+
+    var rafId = null;
+    function renderNow() {
+      rafId = null;
+      var uVal = parseInt(uSlider.value, 10);
+      clampVForU(uVal);
+      var vVal = parseInt(vSlider.value, 10);
+      var nVal = parseInt(nSlider.value, 10);
+      var epsVal = parseFloat(epsSlider.value);
+
+      if (uValEl) uValEl.textContent = String(uVal);
+      if (vValEl) vValEl.textContent = String(vVal);
+      if (nValEl) nValEl.textContent = String(nVal);
+      if (epsValEl) epsValEl.textContent = formatPt(epsVal, 2);
+
+      uSlider.setAttribute('aria-valuetext', uVal + ' dimensões originais');
+      vSlider.setAttribute('aria-valuetext', vVal + ' dimensões projetadas');
+      nSlider.setAttribute('aria-valuetext', nVal + ' vetores');
+      epsSlider.setAttribute('aria-valuetext', 'tolerância ' + formatPt(epsVal, 2));
+
+      var res = engine.runExperiment({
+        u: uVal,
+        v: vVal,
+        n: nVal,
+        eps: epsVal,
+        seed: engine.DEFAULTS.seed
+      });
+
+      if (meanDegEl) meanDegEl.textContent = formatPt(res.angleHistogram.meanDeg, 1) + '°';
+      if (orthoErrEl) orthoErrEl.textContent = res.orthogonalityMaxError.toExponential(1);
+      if (withinBandEl) withinBandEl.textContent = formatPt(res.withinBandFraction * 100, 1) + '%';
+      if (scaleFactorEl) scaleFactorEl.textContent = formatPt(res.scaleFactorSqrtUOverV, 2) + '×';
+
+      renderHistogram(res);
+      renderScatter(res);
+    }
+
+    function scheduleRender() {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(renderNow);
+    }
+
+    [uSlider, vSlider, nSlider, epsSlider].forEach(function (sl) {
+      if (sl) sl.addEventListener('input', scheduleRender);
+    });
+
+    if (resetBtn) {
+      resetBtn.addEventListener('click', function () {
+        uSlider.value = String(engine.DEFAULTS.u);
+        vSlider.max = String(engine.LIMITS.vMax);
+        vSlider.value = String(engine.DEFAULTS.v);
+        nSlider.value = String(engine.DEFAULTS.n);
+        epsSlider.value = String(engine.DEFAULTS.eps);
+        renderNow();
+      });
+    }
+
+    renderNow();
+  }
+
+  /* 5. Simulador SWeeP Passo a Passo (estilo StatQuest) */
+  function initSweepSimulator() {
+    var widget = document.querySelector('[data-widget="sweep-sim"]');
+    if (!widget || !window.SWeePEngine) return;
+
+    var engine = window.SWeePEngine;
+    var state = {
+      caseId: 'SeqA',
+      step: 0,
+      timerId: null,
+      selectedCoord: null
+    };
+
+    var caseBtns = Array.prototype.slice.call(widget.querySelectorAll('[data-sweep-case]'));
+    var prevBtn = widget.querySelector('[data-testid="sweep-prev"]');
+    var nextBtn = widget.querySelector('[data-testid="sweep-next"]');
+    var playBtn = widget.querySelector('[data-testid="sweep-play"]');
+    var resetBtn = widget.querySelector('[data-testid="sweep-reset"]');
+
+    var stepLabelEl = widget.querySelector('[data-testid="sweep-step-label"]');
+    var narrationEl = widget.querySelector('[data-testid="sweep-narration"]');
+    var windowPanelEl = widget.querySelector('[data-testid="sweep-window-panel"]');
+    var wIndicesEl = widget.querySelector('[data-testid="sweep-w-indices"]');
+    var decodedEl = widget.querySelector('[data-testid="sweep-decoded-coord"]');
+    var matrixSvg = widget.querySelector('[data-testid="sweep-matrix-svg"]');
+    var wsSvg = widget.querySelector('[data-testid="sweep-ws-svg"]');
+    var distBodyEl = widget.querySelector('[data-testid="sweep-dist-tbody"]');
+    var treeSvg = widget.querySelector('[data-testid="sweep-tree-svg"]');
+
+    function stopPlay() {
+      if (state.timerId !== null) {
+        window.clearInterval(state.timerId);
+        state.timerId = null;
+      }
+      if (playBtn) {
+        playBtn.textContent = 'Reproduzir';
+      }
+    }
+
+    function buildNarration(st, caseInfo) {
+      if (st.stage === 'scan') {
+        var pepIdx = st.activeWindowIndex < 3 ? 0 : 1;
+        var winInPep = st.activeWindowIndex % 3;
+        return {
+          badge: 'Estágio 1/6 · Varredura Spaced Words (' + (st.activeWindowIndex + 1) + '/6)',
+          text: caseInfo.label + ' (' + caseInfo.role + '): lendo janela #' + (st.activeWindowIndex + 1) +
+            ' no peptídeo ' + (pepIdx + 1) + ' (posição ' + (winInPep + 1) + '): "' + st.window5 +
+            '". Máscara 11011 extrai esquerda s_p = "' + st.sp + '" → X = ' + st.x +
+            ' e direita s_q = "' + st.sq + '" → Y = ' + st.y + ', ativando M_b(' + st.x + ', ' + st.y + ') = 1.'
+        };
+      }
+      if (st.stage === 'matrix') {
+        return {
+          badge: 'Estágio 2/6 · Matriz Esparsa Binária M_b (400×400)',
+          text: 'Todas as ' + st.activeCoords.length + ' coordenadas únicas de ' + caseInfo.label +
+            ' foram marcadas com 1 em M_b (repetições saturam em 1). Clique em qualquer ponto ativo do mapa ao lado para decodificá-lo via f⁻¹.'
+        };
+      }
+      if (st.stage === 'hdv') {
+        return {
+          badge: 'Estágio 3/6 · Vetor de Alta Dimensão W (160.000D, order="F")',
+          text: 'A matriz 400×400 é desenrolada coluna por coluna no padrão Fortran: idx = (Y − 1)·400 + (X − 1). Apenas ' +
+            st.wActiveIndices.length + ' posições de 160.000 valem 1; o restante é zero.'
+        };
+      }
+      if (st.stage === 'project') {
+        return {
+          badge: 'Estágio 4/6 · Projeção Ortogonal W_s = W · R_s (160.000D → 8D)',
+          text: 'Como W é binário e esparso, W · R_s soma apenas as ' + st.wActiveIndices.length +
+            ' linhas ativas da base quase-ortonormal R_s. A dimensão cai 20.000× mantendo a assinatura geométrica.'
+        };
+      }
+      if (st.stage === 'distances') {
+        return {
+          badge: 'Estágio 5/6 · Matriz de Distâncias Euclidianas em R^8',
+          text: 'Comparamos os 4 proteomas projetados (Seq A..D). Observe que d(Seq A, Seq C) = 0,000000 (invariância à ordem dos peptídeos) e d(Seq A, Seq B) = 0,015718 reflete a mutação no bit 0.'
+        };
+      }
+      var mergeIdx = st.step - 10;
+      var m = st.upgmaMergesShown[mergeIdx];
+      return {
+        badge: 'Estágio 6/6 · Agrupamento UPGMA (Fusão ' + (mergeIdx + 1) + '/3)',
+        text: 'Fusão UPGMA #' + m.step + ': unimos ' + m.leftId + ' + ' + m.rightId + ' na altura média h = ' +
+          formatPt(m.height, 6) + ' formando {' + m.members.join(', ') + '}.'
+      };
+    }
+
+    function renderWindowPanel(st, caseInfo) {
+      if (!windowPanelEl) return;
+      clearNode(windowPanelEl);
+
+      var pep0 = caseInfo.peptides[0];
+      var pep1 = caseInfo.peptides[1];
+
+      function buildPeptideRow(pepText, pIndex) {
+        var row = document.createElement('div');
+        row.className = 'pep-strip';
+        var lbl = document.createElement('strong');
+        lbl.style.fontSize = '0.82rem';
+        lbl.style.marginInlineEnd = '0.35rem';
+        lbl.textContent = 'Pep ' + (pIndex + 1) + ':';
+        row.appendChild(lbl);
+
+        var activeInThisPep = st.stage === 'scan' && Math.floor(st.activeWindowIndex / 3) === pIndex;
+        var winStart = activeInThisPep ? (st.activeWindowIndex % 3) : -1;
+
+        for (var i = 0; i < pepText.length; i++) {
+          var chip = document.createElement('span');
+          chip.className = 'aa-chip';
+          var bitTag = '·';
+          if (activeInThisPep && i >= winStart && i < winStart + 5) {
+            var offset = i - winStart;
+            if (offset === 2) {
+              chip.classList.add('win-bit0');
+              bitTag = 'bit 0';
+            } else {
+              chip.classList.add('win-keep');
+              bitTag = offset < 2 ? 's_p' : 's_q';
+            }
+          }
+          chip.appendChild(document.createTextNode(pepText[i]));
+          var sm = document.createElement('small');
+          sm.textContent = bitTag;
+          chip.appendChild(sm);
+          row.appendChild(chip);
+        }
+        return row;
+      }
+
+      windowPanelEl.appendChild(buildPeptideRow(pep0, 0));
+      windowPanelEl.appendChild(buildPeptideRow(pep1, 1));
+
+      var cmp = document.createElement('div');
+      cmp.className = 'decode-banner';
+      cmp.textContent =
+        'Preservação vs. Seq A → Espaçada 11011: ' +
+        Math.round(st.preservedSpacedRatio * 6) + '/6 (' + Math.round(st.preservedSpacedRatio * 100) + '%) | ' +
+        'Contígua 11111: ' + Math.round(st.preservedContigRatio * 6) + '/6 (' + Math.round(st.preservedContigRatio * 100) + '%)';
+      windowPanelEl.appendChild(cmp);
+    }
+
+    function renderMatrixSvg(st) {
+      if (!matrixSvg) return;
+      clearNode(matrixSvg);
+
+      var W = 520;
+      var H = 340;
+      var padL = 56;
+      var padR = 24;
+      var padT = 26;
+      var padB = 46;
+      var plotW = W - padL - padR;
+      var plotH = H - padT - padB;
+
+      matrixSvg.appendChild(createSvgEl('rect', {
+        x: 0, y: 0, width: W, height: H, rx: 10, fill: '#f8fafc'
+      }));
+      matrixSvg.appendChild(createSvgEl('rect', {
+        x: padL, y: padT, width: plotW, height: plotH,
+        fill: '#ffffff', stroke: '#cbd5e1', 'stroke-width': 1.5
+      }));
+
+      // Grade 1..400
+      var ticks = [1, 100, 200, 300, 400];
+      for (var t = 0; t < ticks.length; t++) {
+        var frac = (ticks[t] - 1) / 399;
+        var gx = padL + frac * plotW;
+        var gy = padT + frac * plotH;
+        matrixSvg.appendChild(createSvgEl('line', {
+          x1: gx, y1: padT, x2: gx, y2: padT + plotH, stroke: '#f1f5f9', 'stroke-width': 1
+        }));
+        matrixSvg.appendChild(createSvgEl('line', {
+          x1: padL, y1: gy, x2: padL + plotW, y2: gy, stroke: '#f1f5f9', 'stroke-width': 1
+        }));
+        matrixSvg.appendChild(createSvgEl('text', {
+          x: gx, y: padT + plotH + 16, 'text-anchor': 'middle', 'font-size': 10.5, fill: '#64748b'
+        }, 'Y=' + ticks[t]));
+        matrixSvg.appendChild(createSvgEl('text', {
+          x: padL - 7, y: gy + 4, 'text-anchor': 'end', 'font-size': 10.5, fill: '#64748b'
+        }, 'X=' + ticks[t]));
+      }
+
+      matrixSvg.appendChild(createSvgEl('text', {
+        x: padL + plotW / 2, y: H - 8, 'text-anchor': 'middle',
+        'font-size': 11, fill: '#475569', 'font-weight': 'bold'
+      }, 'Coluna Y = f(s_q) ∈ [1, 400] (clique em um ponto ativo para f⁻¹)'));
+
+      var coords = st.activeCoords;
+      var shownCount = st.stage === 'scan' ? (st.activeWindowIndex + 1) : coords.length;
+      for (var i = 0; i < shownCount && i < coords.length; i++) {
+        var c = coords[i];
+        var cx = padL + ((c.y - 1) / 399) * plotW;
+        var cy = padT + ((c.x - 1) / 399) * plotH;
+        var isCurrentScan = st.stage === 'scan' && st.x === c.x && st.y === c.y;
+        var isSelected = state.selectedCoord && state.selectedCoord.x === c.x && state.selectedCoord.y === c.y;
+
+        var g = createSvgEl('g', {
+          'data-coord': c.x + ',' + c.y,
+          role: 'button',
+          tabindex: '0',
+          'aria-label': 'Coordenada X=' + c.x + ', Y=' + c.y
+        });
+
+        if (isCurrentScan || isSelected) {
+          g.appendChild(createSvgEl('circle', {
+            cx: cx.toFixed(1), cy: cy.toFixed(1), r: 11,
+            fill: 'none', stroke: isSelected ? '#ea580c' : '#7c3aed', 'stroke-width': 2
+          }));
+        }
+
+        g.appendChild(createSvgEl('circle', {
+          cx: cx.toFixed(1), cy: cy.toFixed(1), r: 6.5,
+          fill: isSelected ? '#ea580c' : (isCurrentScan ? '#7c3aed' : '#0f766e'),
+          stroke: '#ffffff', 'stroke-width': 1.5
+        }));
+
+        g.addEventListener('click', (function (coord) {
+          return function () {
+            state.selectedCoord = coord;
+            renderDecodedBanner(coord);
+            renderMatrixSvg(engine.getStepState(state.caseId, state.step));
+          };
+        })(c));
+        g.addEventListener('keydown', (function (coord) {
+          return function (ev) {
+            if (ev.key === 'Enter' || ev.key === ' ') {
+              ev.preventDefault();
+              state.selectedCoord = coord;
+              renderDecodedBanner(coord);
+              renderMatrixSvg(engine.getStepState(state.caseId, state.step));
+            }
+          };
+        })(c));
+
+        matrixSvg.appendChild(g);
+      }
+    }
+
+    function renderDecodedBanner(coord) {
+      if (!decodedEl) return;
+      if (!coord) {
+        decodedEl.textContent = 'Clique em uma célula (X, Y) no mapa esparso acima para decodificar via f⁻¹.';
+        return;
+      }
+      var sp = engine.fInverse(coord.x, 2);
+      var sq = engine.fInverse(coord.y, 2);
+      var fIdx = engine.toFortranIndex(coord.x, coord.y);
+      decodedEl.textContent =
+        'Decodificado: (X=' + coord.x + ', Y=' + coord.y + ') → s_p="' + sp +
+        '", s_q="' + sq + '" (máscara ' + sp + '_' + sq + ') | índice W[' + fIdx + '] = 1.';
+    }
+
+    function renderWIndices(st) {
+      if (!wIndicesEl) return;
+      clearNode(wIndicesEl);
+      if (st.step < 7) {
+        var msg = document.createElement('span');
+        msg.style.fontSize = '0.84rem';
+        msg.style.color = '#64748b';
+        msg.textContent = 'Avance até o Passo 7 para linearizar M_b no vetor W (160.000D, order="F").';
+        wIndicesEl.appendChild(msg);
+        return;
+      }
+      for (var i = 0; i < st.wActiveIndices.length; i++) {
+        var pill = document.createElement('span');
+        pill.className = 'w-idx-pill';
+        pill.textContent = 'W[' + st.wActiveIndices[i] + '] = 1';
+        wIndicesEl.appendChild(pill);
+      }
+    }
+
+    function renderWsSvg(st) {
+      if (!wsSvg) return;
+      clearNode(wsSvg);
+
+      var W = 520;
+      var H = 260;
+      var padL = 48;
+      var padR = 24;
+      var padT = 28;
+      var padB = 38;
+      var plotW = W - padL - padR;
+      var plotH = H - padT - padB;
+
+      wsSvg.appendChild(createSvgEl('rect', {
+        x: 0, y: 0, width: W, height: H, rx: 10, fill: '#f8fafc'
+      }));
+
+      if (!st.ws) {
+        wsSvg.appendChild(createSvgEl('text', {
+          x: W / 2, y: H / 2, 'text-anchor': 'middle',
+          'font-size': 13, fill: '#64748b'
+        }, 'Avance até o Passo 8 para projetar W_s = W · R_s em 8 dimensões.'));
+        return;
+      }
+
+      var maxAbs = 0.02;
+      for (var i = 0; i < st.ws.length; i++) {
+        maxAbs = Math.max(maxAbs, Math.abs(st.ws[i]) * 1.25);
+      }
+      var zeroY = padT + plotH / 2;
+
+      wsSvg.appendChild(createSvgEl('line', {
+        x1: padL, y1: zeroY, x2: W - padR, y2: zeroY,
+        stroke: '#475569', 'stroke-width': 1.5
+      }));
+
+      var colW = plotW / st.ws.length;
+      for (var d = 0; d < st.ws.length; d++) {
+        var val = st.ws[d];
+        var barH = (Math.abs(val) / maxAbs) * (plotH / 2);
+        var bx = padL + d * colW + 8;
+        var bw = Math.max(12, colW - 16);
+        var by = val >= 0 ? (zeroY - barH) : zeroY;
+
+        wsSvg.appendChild(createSvgEl('rect', {
+          x: bx.toFixed(1),
+          y: by.toFixed(1),
+          width: bw.toFixed(1),
+          height: Math.max(2, barH).toFixed(1),
+          rx: 4,
+          fill: val >= 0 ? '#2563eb' : '#ea580c'
+        }));
+
+        var labelY = val >= 0 ? (by - 6) : (zeroY + barH + 13);
+        wsSvg.appendChild(createSvgEl('text', {
+          x: (bx + bw / 2).toFixed(1),
+          y: labelY.toFixed(1),
+          'text-anchor': 'middle',
+          'font-size': 10,
+          fill: '#0f172a',
+          'font-weight': 'bold'
+        }, formatPt(val, 4)));
+
+        wsSvg.appendChild(createSvgEl('text', {
+          x: (bx + bw / 2).toFixed(1),
+          y: H - 10,
+          'text-anchor': 'middle',
+          'font-size': 11,
+          fill: '#475569'
+        }, 'd' + (d + 1)));
+      }
+    }
+
+    function renderDistanceTable(st) {
+      if (!distBodyEl) return;
+      clearNode(distBodyEl);
+      var labels = ['Seq A', 'Seq B', 'Seq C', 'Seq D'];
+      for (var r = 0; r < 4; r++) {
+        var tr = document.createElement('tr');
+        var th = document.createElement('th');
+        th.setAttribute('scope', 'row');
+        th.textContent = labels[r];
+        tr.appendChild(th);
+        for (var c = 0; c < 4; c++) {
+          var td = document.createElement('td');
+          if (st.distMatrix) {
+            var val = st.distMatrix[r][c];
+            td.textContent = formatPt(val, 6);
+            if (r !== c && val === 0) {
+              td.style.fontWeight = '800';
+              td.style.color = '#059669';
+            }
+          } else {
+            td.textContent = '—';
+          }
+          tr.appendChild(td);
+        }
+        distBodyEl.appendChild(tr);
+      }
+    }
+
+    function renderTreeSvg(st) {
+      if (!treeSvg) return;
+      clearNode(treeSvg);
+
+      var W = 600;
+      var H = 280;
+      var xLabels = 72;
+      var xBase = 118;
+      var xMaxCoord = 536;
+      var maxH = 0.042;
+      var tracks = {
+        SeqA: 54,
+        SeqC: 108,
+        SeqB: 162,
+        SeqD: 216
+      };
+
+      treeSvg.appendChild(createSvgEl('rect', {
+        x: 0, y: 0, width: W, height: H, rx: 10, fill: '#f8fafc'
+      }));
+
+      // Eixo inferior de altura UPGMA
+      var yAxis = 250;
+      treeSvg.appendChild(createSvgEl('line', {
+        x1: xBase, y1: yAxis, x2: xMaxCoord, y2: yAxis,
+        stroke: '#94a3b8', 'stroke-width': 1.5
+      }));
+
+      var scaleTicks = [0, 0.01, 0.02, 0.03, 0.04];
+      for (var t = 0; t < scaleTicks.length; t++) {
+        var tx = xBase + (scaleTicks[t] / maxH) * (xMaxCoord - xBase);
+        treeSvg.appendChild(createSvgEl('line', {
+          x1: tx.toFixed(1), y1: 30, x2: tx.toFixed(1), y2: yAxis,
+          stroke: '#e2e8f0', 'stroke-width': 1
+        }));
+        treeSvg.appendChild(createSvgEl('text', {
+          x: tx.toFixed(1), y: yAxis + 17, 'text-anchor': 'middle',
+          'font-size': 10.5, fill: '#64748b'
+        }, formatPt(scaleTicks[t], 2)));
+      }
+
+      // Trilhas horizontais fixas e nomes das folhas à esquerda da linha de base
+      var leafOrder = [
+        ['SeqA', 'Seq A'],
+        ['SeqC', 'Seq C'],
+        ['SeqB', 'Seq B'],
+        ['SeqD', 'Seq D']
+      ];
+      for (var i = 0; i < leafOrder.length; i++) {
+        var key = leafOrder[i][0];
+        var txt = leafOrder[i][1];
+        var ly = tracks[key];
+        treeSvg.appendChild(createSvgEl('text', {
+          x: xLabels, y: ly + 4, 'text-anchor': 'end',
+          'font-size': 12.5, 'font-weight': 'bold',
+          fill: key === state.caseId ? '#0f766e' : '#0f172a'
+        }, txt));
+        treeSvg.appendChild(createSvgEl('circle', {
+          cx: xBase, cy: ly, r: 4, fill: key === 'SeqD' ? '#ea580c' : '#0f766e'
+        }));
+      }
+
+      var mergesCount = st.upgmaMergesShown.length;
+      if (mergesCount === 0) {
+        treeSvg.appendChild(createSvgEl('text', {
+          x: (xBase + xMaxCoord) / 2, y: 24, 'text-anchor': 'middle',
+          'font-size': 12, fill: '#64748b'
+        }, 'Avance até os Passos 10–12 para construir as fusões UPGMA.'));
+        return;
+      }
+
+      var nodePos = {
+        SeqA: { x: xBase, y: tracks.SeqA },
+        SeqC: { x: xBase, y: tracks.SeqC },
+        SeqB: { x: xBase, y: tracks.SeqB },
+        SeqD: { x: xBase, y: tracks.SeqD }
+      };
+
+      var mapH = function (h) {
+        return xBase + (h / maxH) * (xMaxCoord - xBase);
+      };
+
+      for (var m = 0; m < mergesCount; m++) {
+        var merge = st.upgmaMergesShown[m];
+        var p1 = nodePos[merge.leftId];
+        var p2 = nodePos[merge.rightId];
+        var mx = mapH(merge.height);
+        var my = (p1.y + p2.y) / 2;
+        var strokeColor = m === 0 ? '#059669' : (m === 1 ? '#2563eb' : '#7c3aed');
+
+        // Ramos horizontais até mx
+        treeSvg.appendChild(createSvgEl('line', {
+          x1: p1.x.toFixed(1), y1: p1.y.toFixed(1),
+          x2: mx.toFixed(1), y2: p1.y.toFixed(1),
+          stroke: strokeColor, 'stroke-width': 2.5
+        }));
+        treeSvg.appendChild(createSvgEl('line', {
+          x1: p2.x.toFixed(1), y1: p2.y.toFixed(1),
+          x2: mx.toFixed(1), y2: p2.y.toFixed(1),
+          stroke: strokeColor, 'stroke-width': 2.5
+        }));
+        // Barra vertical de fusão
+        treeSvg.appendChild(createSvgEl('line', {
+          x1: mx.toFixed(1), y1: p1.y.toFixed(1),
+          x2: mx.toFixed(1), y2: p2.y.toFixed(1),
+          stroke: strokeColor, 'stroke-width': m === 0 ? 4 : 2.5
+        }));
+
+        if (m === 0) {
+          treeSvg.appendChild(createSvgEl('circle', {
+            cx: mx.toFixed(1), cy: my.toFixed(1), r: 5.5,
+            fill: '#ecfdf5', stroke: strokeColor, 'stroke-width': 2.5
+          }));
+          treeSvg.appendChild(createSvgEl('text', {
+            x: (mx + 12).toFixed(1), y: (my - 3).toFixed(1),
+            'text-anchor': 'start', 'font-size': 10.5, 'font-weight': 'bold', fill: strokeColor
+          }, 'h₁ = 0,000000'));
+          treeSvg.appendChild(createSvgEl('text', {
+            x: (mx + 12).toFixed(1), y: (my + 11).toFixed(1),
+            'text-anchor': 'start', 'font-size': 10, fill: strokeColor
+          }, '(Seq A ≡ Seq C)'));
+        } else {
+          treeSvg.appendChild(createSvgEl('text', {
+            x: (mx + 10).toFixed(1), y: (my - 6).toFixed(1),
+            'text-anchor': 'start', 'font-size': 11, 'font-weight': 'bold', fill: strokeColor
+          }, 'h' + (m + 1) + ' = ' + formatPt(merge.height, 4)));
+        }
+
+        nodePos[merge.clusterId] = { x: mx, y: my };
+      }
+
+      if (mergesCount === 3) {
+        var rootPos = nodePos[st.upgmaMergesShown[2].clusterId];
+        treeSvg.appendChild(createSvgEl('line', {
+          x1: rootPos.x.toFixed(1), y1: rootPos.y.toFixed(1),
+          x2: (rootPos.x + 28).toFixed(1), y2: rootPos.y.toFixed(1),
+          stroke: '#7c3aed', 'stroke-width': 2.5
+        }));
+        treeSvg.appendChild(createSvgEl('text', {
+          x: (rootPos.x + 32).toFixed(1), y: (rootPos.y + 4).toFixed(1),
+          'text-anchor': 'start', 'font-size': 11, 'font-weight': 'bold', fill: '#7c3aed'
+        }, 'Raiz'));
+      }
+    }
+
+    function renderAll() {
+      var st = engine.getStepState(state.caseId, state.step);
+      var caseInfo = engine.getCase(state.caseId);
+
+      for (var i = 0; i < caseBtns.length; i++) {
+        var active = caseBtns[i].getAttribute('data-sweep-case') === state.caseId;
+        caseBtns[i].classList.toggle('active', active);
+        caseBtns[i].setAttribute('aria-pressed', active ? 'true' : 'false');
+      }
+
+      if (prevBtn) prevBtn.disabled = state.step === 0;
+      if (nextBtn) nextBtn.disabled = state.step === engine.MAX_STEP;
+      if (stepLabelEl) stepLabelEl.textContent = 'Passo ' + state.step + ' / ' + engine.MAX_STEP;
+
+      if (narrationEl) {
+        var nar = buildNarration(st, caseInfo);
+        narrationEl.innerHTML = '';
+        var b = document.createElement('span');
+        b.className = 'sim-step-badge';
+        b.textContent = nar.badge;
+        var p = document.createElement('p');
+        p.style.margin = '0';
+        p.textContent = nar.text;
+        narrationEl.appendChild(b);
+        narrationEl.appendChild(p);
+      }
+
+      if (st.stage === 'scan') {
+        state.selectedCoord = { x: st.x, y: st.y, fortranIndex: st.fortranIndex };
+      }
+
+      renderWindowPanel(st, caseInfo);
+      renderMatrixSvg(st);
+      renderDecodedBanner(state.selectedCoord);
+      renderWIndices(st);
+      renderWsSvg(st);
+      renderDistanceTable(st);
+      renderTreeSvg(st);
+    }
+
+    for (var b = 0; b < caseBtns.length; b++) {
+      caseBtns[b].addEventListener('click', function (ev) {
+        stopPlay();
+        state.caseId = ev.currentTarget.getAttribute('data-sweep-case');
+        state.selectedCoord = null;
+        renderAll();
+      });
+    }
+
+    if (prevBtn) {
+      prevBtn.addEventListener('click', function () {
+        stopPlay();
+        if (state.step > 0) {
+          state.step -= 1;
+          renderAll();
+        }
+      });
+    }
+
+    if (nextBtn) {
+      nextBtn.addEventListener('click', function () {
+        stopPlay();
+        if (state.step < engine.MAX_STEP) {
+          state.step += 1;
+          renderAll();
+        }
+      });
+    }
+
+    if (resetBtn) {
+      resetBtn.addEventListener('click', function () {
+        stopPlay();
+        state.step = 0;
+        state.selectedCoord = null;
+        renderAll();
+      });
+    }
+
+    if (playBtn) {
+      playBtn.addEventListener('click', function () {
+        if (state.timerId !== null) {
+          stopPlay();
+          return;
+        }
+        if (state.step >= engine.MAX_STEP) {
+          state.step = 0;
+          state.selectedCoord = null;
+          renderAll();
+        }
+        playBtn.textContent = 'Pausar';
+        state.timerId = window.setInterval(function () {
+          if (state.step >= engine.MAX_STEP) {
+            stopPlay();
+            return;
+          }
+          state.step += 1;
+          renderAll();
+          if (state.step >= engine.MAX_STEP) {
+            stopPlay();
+          }
+        }, 900);
+      });
+    }
+
+    renderAll();
+  }
+
+  /* 6. Cópia de código 100% compatível com file:// (origem null síncrona) */
+  function syncExecCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-9999px';
+    ta.style.left = '-9999px';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    var ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch (_err) {
+      ok = false;
+    }
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  function initCopyButtons() {
+    var buttons = document.querySelectorAll('[data-copy-target]');
+    for (var i = 0; i < buttons.length; i++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          var targetId = btn.getAttribute('data-copy-target');
+          var pre = targetId ? document.getElementById(targetId) : null;
+          var card = btn.closest('.code-card');
+          var statusEl = card ? card.querySelector('[data-copy-status]') : null;
+          if (!pre) return;
+
+          var codeText = pre.textContent || '';
+          var setStatus = function (msg) {
+            if (statusEl) statusEl.textContent = msg;
+          };
+
+          // Sob file:// ou contexto inseguro, executar fallback síncrono imediatamente para preservar o gesto do usuário
+          if (window.location.protocol === 'file:' || !window.isSecureContext || !navigator.clipboard) {
+            var copied = syncExecCopy(codeText);
+            setStatus(copied ? 'Copiado!' : 'Pressione Ctrl+C para copiar');
+            return;
+          }
+
+          navigator.clipboard.writeText(codeText).then(
+            function () {
+              setStatus('Copiado!');
+            },
+            function () {
+              var copiedFallback = syncExecCopy(codeText);
+              setStatus(copiedFallback ? 'Copiado!' : 'Pressione Ctrl+C para copiar');
+            }
+          );
+        });
+      })(buttons[i]);
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    initReadingProgress();
+    initScrollspy();
+    initToggleGroups();
+    initJLLab();
+    initSweepSimulator();
+    initCopyButtons();
+  });
+})();

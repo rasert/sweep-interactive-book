@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+*.npy
+.DS_Store
+tmp/
+/tmp/sweep-book-shots/
