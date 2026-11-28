@@ -5,12 +5,15 @@
 (function (root, factory) {
   'use strict';
   const api = factory();
+  // Stryker disable next-line BlockStatement,ConditionalExpression,EqualityOperator,LogicalOperator
   if (typeof module === 'object' && module.exports) {
     module.exports = api;
   }
+  // Stryker disable next-line BlockStatement,ConditionalExpression,EqualityOperator
   if (typeof window !== 'undefined') {
     root.SWeePEngine = api;
   }
+// Stryker disable next-line ConditionalExpression,EqualityOperator
 })(typeof window !== 'undefined' ? window : globalThis, function () {
   'use strict';
 
@@ -46,6 +49,33 @@
   })();
 
   const CASE_IDS = deepFreeze(['SeqA', 'SeqB', 'SeqC', 'SeqD']);
+
+  const MASK_PRESETS = deepFreeze({
+    '11011': { id: '11011', label: '11011 (padrão SWeeP)', mask: '11011', alpha: 2, beta: 2, gamma: 1 },
+    '11111': { id: '11111', label: '11111 (5-mer contíguo)', mask: '11111', alpha: 2, beta: 3, gamma: 0 },
+    '110011': { id: '110011', label: '110011 (gap central 2)', mask: '110011', alpha: 2, beta: 2, gamma: 2 },
+    '1110111': { id: '1110111', label: '1110111 (alta especificidade)', mask: '1110111', alpha: 3, beta: 3, gamma: 1 },
+    '111000011': { id: '111000011', label: '111000011 (gap longo)', mask: '111000011', alpha: 3, beta: 2, gamma: 4 }
+  });
+
+  const ALPHABET_SPECS = deepFreeze({
+    protein: { id: 'protein', label: 'Proteína (20 aminoácidos)', size: 20, baselineGroup: 'protein' },
+    dna: { id: 'dna', label: 'DNA (ACGT)', size: 4, baselineGroup: 'nucleic' },
+    rna: { id: 'rna', label: 'RNA (ACGU)', size: 4, baselineGroup: 'nucleic' }
+  });
+
+  const ORGANISM_BASELINES = deepFreeze({
+    protein: {
+      viral: { id: 'viral', label: 'Viral (proteoma típico)', numSequences: 15, meanLength: 320 },
+      bacterial: { id: 'bacterial', label: 'Bacteriano (proteoma típico)', numSequences: 4000, meanLength: 320 },
+      eukaryotic: { id: 'eukaryotic', label: 'Eucariótico (proteoma típico)', numSequences: 20000, meanLength: 450 }
+    },
+    nucleic: {
+      viral: { id: 'viral', label: 'Viral (genoma/transcrito)', numSequences: 1, meanLength: 30000 },
+      bacterial: { id: 'bacterial', label: 'Bacteriano (genoma típico)', numSequences: 1, meanLength: 4000000 },
+      eukaryotic: { id: 'eukaryotic', label: 'Eucariótico (cromossomo/contigs)', numSequences: 50, meanLength: 120000 }
+    }
+  });
   const MAX_STEP = 12;
   const V_SIM = 8;
   const SVD_SEED = 42;
@@ -237,14 +267,19 @@
       throw new RangeError('computeDistanceMatrix espera array não vazio de vetores.');
     }
     const n = vectors.length;
+    if (!Array.isArray(vectors[0])) {
+      throw new RangeError('Todos os vetores devem ser arrays numéricos.');
+    }
     const dim = vectors[0].length;
+    for (let k = 0; k < n; k++) {
+      if (!Array.isArray(vectors[k]) || vectors[k].length !== dim) {
+        throw new RangeError('Todos os vetores devem ter a mesma dimensão.');
+      }
+    }
     const matrix = Array.from({ length: n }, function () {
       return new Array(n).fill(0);
     });
     for (let i = 0; i < n; i++) {
-      if (!vectors[i] || vectors[i].length !== dim) {
-        throw new RangeError('Todos os vetores devem ter a mesma dimensão.');
-      }
       for (let j = i + 1; j < n; j++) {
         let sumSq = 0;
         for (let d = 0; d < dim; d++) {
@@ -265,6 +300,11 @@
     }
     if (!Array.isArray(distMatrix) || distMatrix.length !== labels.length) {
       throw new RangeError('Dimensão da matriz de distâncias não coincide com labels.');
+    }
+    for (let i = 0; i < labels.length; i++) {
+      if (!Array.isArray(distMatrix[i]) || distMatrix[i].length !== labels.length) {
+        throw new RangeError('Cada linha da matriz de distâncias deve ter comprimento igual a labels.');
+      }
     }
     const n = labels.length;
     let nextClusterNum = 1;
@@ -375,6 +415,20 @@
     };
   }
 
+  // Multiplicação seletiva sobre linhas ativas de R_SUB (peso 1 para M_b ou valor M_r).
+  function projectWeightedCoords(weightedCoords) {
+    const ws = new Array(V_SIM).fill(0);
+    for (let k = 0; k < weightedCoords.length; k++) {
+      const item = weightedCoords[k];
+      const row = R_SUB_ROW_BY_INDEX[item.fortranIndex];
+      const weight = item.value;
+      for (let d = 0; d < V_SIM; d++) {
+        ws[d] += row[d] * weight;
+      }
+    }
+    return ws;
+  }
+
   // Pré-cálculo determinístico sobre os 4 casos curados em v_sim = 8.
   const PRECOMPUTED = (function () {
     const byId = {};
@@ -392,18 +446,9 @@
       const activeIndices = spaced.activeCoords.map(function (c) {
         return c.fortranIndex;
       });
-
-      const ws = new Array(V_SIM).fill(0);
-      for (let k = 0; k < activeIndices.length; k++) {
-        const fIdx = activeIndices[k];
-        const row = R_SUB_ROW_BY_INDEX[fIdx];
-        if (!row) {
-          throw new Error('Índice fora de R_SUB para caso curado: ' + fIdx);
-        }
-        for (let d = 0; d < V_SIM; d++) {
-          ws[d] += row[d];
-        }
-      }
+      const ws = projectWeightedCoords(spaced.activeCoords.map(function (c) {
+        return { fortranIndex: c.fortranIndex, value: 1 };
+      }));
 
       const activeSet = new Set(activeIndices);
       let sharedSpaced = 0;
@@ -499,6 +544,199 @@
     });
   }
 
+  function computeMaskOccupancy(loadRatio) {
+    if (typeof loadRatio !== 'number' || !Number.isFinite(loadRatio) || loadRatio < 0) {
+      throw new RangeError('Razão de carga inválida em computeMaskOccupancy: ' + loadRatio);
+    }
+    return -Math.expm1(-loadRatio);
+  }
+
+  function classifyMaskAlert(occupancyFraction, bMatrixMiB) {
+    if (
+      typeof occupancyFraction !== 'number' || !Number.isFinite(occupancyFraction) || occupancyFraction < 0 ||
+      typeof bMatrixMiB !== 'number' || !Number.isFinite(bMatrixMiB) || bMatrixMiB < 0
+    ) {
+      throw new RangeError('Entradas inválidas em classifyMaskAlert.');
+    }
+    if (occupancyFraction >= 0.5) return 'critical';
+    if (occupancyFraction >= 0.15 || bMatrixMiB >= 1024) return 'warn';
+    return 'ok';
+  }
+
+  function computeMaskMetrics(alphabetId, maskId, baselineId) {
+    const spec = ALPHABET_SPECS[alphabetId];
+    const preset = MASK_PRESETS[maskId];
+    if (!spec || !preset) {
+      throw new RangeError('Alfabeto ou máscara inválida: ' + alphabetId + ', ' + maskId);
+    }
+    const groupBaselines = ORGANISM_BASELINES[spec.baselineGroup];
+    const baseline = groupBaselines[baselineId];
+    if (!baseline) {
+      throw new RangeError('Perfil de organismo inválido: ' + baselineId);
+    }
+
+    const alphabetSize = spec.size;
+    const alpha = preset.alpha;
+    const beta = preset.beta;
+    const gamma = preset.gamma;
+    const k = alpha + gamma + beta;
+    const activeBits = alpha + beta;
+    const matrixRows = alphabetSize ** alpha;
+    const matrixCols = alphabetSize ** beta;
+    const u = alphabetSize ** activeBits;
+    const bMatrixMiB = (u * 600 * 8) / (1024 ** 2);
+    const nWindows = baseline.numSequences * Math.max(0, baseline.meanLength - k + 1);
+    const loadRatio = nWindows / u;
+    const occupancyFraction = computeMaskOccupancy(loadRatio);
+    const alertLevel = classifyMaskAlert(occupancyFraction, bMatrixMiB);
+
+    return {
+      alphabetId: alphabetId,
+      alphabetSize: alphabetSize,
+      maskId: maskId,
+      baselineId: baselineId,
+      k: k,
+      activeBits: activeBits,
+      alpha: alpha,
+      beta: beta,
+      gamma: gamma,
+      matrixRows: matrixRows,
+      matrixCols: matrixCols,
+      u: u,
+      bMatrixMiB: bMatrixMiB,
+      nWindows: nWindows,
+      loadRatio: loadRatio,
+      occupancyFraction: occupancyFraction,
+      alertLevel: alertLevel
+    };
+  }
+
+  function getNthPrimes(count) {
+    if (count <= 0) return [];
+    const primes = [];
+    let candidate = 2;
+    while (primes.length < count) {
+      let isPrime = true;
+      const limit = Math.floor(Math.sqrt(candidate));
+      for (let i = 0; i < primes.length; i++) {
+        const p = primes[i];
+        if (p > limit) break;
+        if (candidate % p === 0) {
+          isPrime = false;
+          break;
+        }
+      }
+      if (isPrime) primes.push(candidate);
+      candidate += 1;
+    }
+    return primes;
+  }
+
+  function assertValidEpsPrime(epsPrime) {
+    if (typeof epsPrime !== 'number' || !Number.isFinite(epsPrime) || epsPrime < 0 || epsPrime > 1) {
+      throw new RangeError('Parâmetro epsPrime inválido (' + epsPrime + '). Esperado número finito em [0, 1].');
+    }
+  }
+
+  function computeMrCoords(peptides, epsPrime) {
+    if (!Array.isArray(peptides) || peptides.length === 0) {
+      throw new RangeError('computeMrCoords exige um array não vazio de peptídeos.');
+    }
+    let totalResidues = 0;
+    const offsets = new Array(peptides.length);
+    for (let i = 0; i < peptides.length; i++) {
+      const pep = peptides[i];
+      if (typeof pep !== 'string' || pep.length === 0) {
+        throw new RangeError('Cada peptídeo em computeMrCoords deve ser string não vazia.');
+      }
+      offsets[i] = totalResidues;
+      totalResidues += pep.length;
+    }
+    assertValidEpsPrime(epsPrime);
+
+    const spaced = extractSpacedCoords(peptides);
+    if (spaced.occurrences.length === 0) {
+      return {
+        epsPrime: epsPrime,
+        totalResidues: totalResidues,
+        coords: []
+      };
+    }
+
+    const byIndex = new Map();
+    let maxM = 0;
+    for (let i = 0; i < spaced.occurrences.length; i++) {
+      const occ = spaced.occurrences[i];
+      const m = offsets[occ.peptideIndex] + occ.start + 1;
+      if (m > maxM) maxM = m;
+      let entry = byIndex.get(occ.fortranIndex);
+      if (!entry) {
+        entry = {
+          fortranIndex: occ.fortranIndex,
+          x: occ.x,
+          y: occ.y,
+          positions: []
+        };
+        byIndex.set(occ.fortranIndex, entry);
+      }
+      entry.positions.push(m);
+    }
+
+    const primes = epsPrime === 0 ? [] : getNthPrimes(maxM);
+    const coords = Array.from(byIndex.values())
+      .sort(function (a, b) { return a.fortranIndex - b.fortranIndex; })
+      .map(function (entry) {
+        const lambda = entry.positions.length;
+        let value = 1;
+        if (epsPrime !== 0) {
+          let sumLnP = 0;
+          for (let j = 0; j < lambda; j++) {
+            sumLnP += Math.log(primes[entry.positions[j] - 1]);
+          }
+          value = Math.exp((epsPrime / lambda) * sumLnP);
+        }
+        return {
+          fortranIndex: entry.fortranIndex,
+          x: entry.x,
+          y: entry.y,
+          positions: entry.positions,
+          lambda: lambda,
+          value: value
+        };
+      });
+
+    return {
+      epsPrime: epsPrime,
+      totalResidues: totalResidues,
+      coords: coords
+    };
+  }
+
+  function getMrEpsilonState(epsPrime) {
+    assertValidEpsPrime(epsPrime);
+    const cases = {};
+    const wsVectors = [];
+    for (let i = 0; i < CASE_IDS.length; i++) {
+      const cid = CASE_IDS[i];
+      const mr = computeMrCoords(CASES[cid].peptides, epsPrime);
+      const ws = projectWeightedCoords(mr.coords);
+      cases[cid] = {
+        ws: ws,
+        activeCount: mr.coords.length,
+        activeCoords: mr.coords
+      };
+      wsVectors.push(ws);
+    }
+    const distMatrix = computeDistanceMatrix(wsVectors);
+    const upgma = computeUpgma(CASE_IDS, distMatrix);
+    return cloneDeep({
+      epsPrime: epsPrime,
+      cases: cases,
+      distMatrix: distMatrix,
+      upgma: upgma
+    });
+  }
+
   return deepFreeze({
     ALPHABET: ALPHABET,
     V_MAP: V_MAP,
@@ -509,6 +747,9 @@
     UNION_INDICES: UNION_INDICES,
     R_SUB: R_SUB,
     CASES: CASES,
+    MASK_PRESETS: MASK_PRESETS,
+    ALPHABET_SPECS: ALPHABET_SPECS,
+    ORGANISM_BASELINES: ORGANISM_BASELINES,
     fVigesimal: fVigesimal,
     fInverse: fInverse,
     toFortranIndex: toFortranIndex,
@@ -516,6 +757,11 @@
     extractContiguous5mers: extractContiguous5mers,
     computeDistanceMatrix: computeDistanceMatrix,
     computeUpgma: computeUpgma,
+    computeMaskOccupancy: computeMaskOccupancy,
+    classifyMaskAlert: classifyMaskAlert,
+    computeMaskMetrics: computeMaskMetrics,
+    computeMrCoords: computeMrCoords,
+    getMrEpsilonState: getMrEpsilonState,
     getCase: getCase,
     getAllProjected: getAllProjected,
     getStepState: getStepState

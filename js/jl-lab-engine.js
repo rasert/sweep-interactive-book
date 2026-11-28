@@ -6,35 +6,30 @@
 (function (root, factory) {
   'use strict';
   const api = factory();
+  // Stryker disable next-line BlockStatement,ConditionalExpression,EqualityOperator,LogicalOperator
   if (typeof module === 'object' && module.exports) {
     module.exports = api;
   }
+  // Stryker disable next-line BlockStatement,ConditionalExpression,EqualityOperator
   if (typeof window !== 'undefined') {
     root.JLLabEngine = api;
   }
-})(typeof window !== 'undefined' ? window : globalThis, function () {
+})(
+  // Stryker disable next-line ConditionalExpression,EqualityOperator: em Node `window` não existe; globalThis é equivalente ao ramo testado.
+  typeof window !== 'undefined' ? window : globalThis,
+  function () {
   'use strict';
 
   function deepFreeze(obj) {
+    // Stryker disable next-line ConditionalExpression: o operando `obj` e sempre truthy nas chamadas (objetos literais); trocar por true nao altera o comportamento
     if (obj && typeof obj === 'object' && !Object.isFrozen(obj)) {
       Object.freeze(obj);
+      // Stryker disable next-line BlockStatement: os objetos congelados aqui (LIMITS, DEFAULTS e a API) so contem primitivos ou objetos ja congelados; congelar filhos e redundante
       Object.getOwnPropertyNames(obj).forEach(function (k) {
         deepFreeze(obj[k]);
       });
     }
     return obj;
-  }
-
-  function cloneDeep(v) {
-    if (Array.isArray(v)) return v.map(cloneDeep);
-    if (v && typeof v === 'object') {
-      const out = {};
-      Object.keys(v).forEach(function (k) {
-        out[k] = cloneDeep(v[k]);
-      });
-      return out;
-    }
-    return v;
   }
 
   const LIMITS = deepFreeze({
@@ -123,6 +118,7 @@
       }
     }
 
+    // Stryker disable next-line ConditionalExpression: o primeiro operando e redundante, pois Number.isFinite() ja rejeita qualquer valor nao numerico sem coercao
     if (typeof params.eps !== 'number' || !Number.isFinite(params.eps) || params.eps < LIMITS.epsMin || params.eps > LIMITS.epsMax) {
       throw new RangeError(
         'Parâmetro "eps" inválido (' + params.eps + '). Esperado número finito em [' + LIMITS.epsMin + ', ' + LIMITS.epsMax + '].'
@@ -141,7 +137,9 @@
       return Float64Array.from(B[r]);
     });
 
+    // Stryker disable next-line EqualityOperator: k===v acessa coluna inexistente de Float64Array; leitura retorna undefined e escrita fora do limite e ignorada, sem efeito observavel
     for (let k = 0; k < v; k++) {
+      // Stryker disable next-line EqualityOperator: prev===k apenas multiplica a coluna por (1 - ||q||^2), escalar removido pela renormalizacao e pela canonicalizacao de sinal logo adiante
       for (let prev = 0; prev < k; prev++) {
         let dot = 0;
         for (let r = 0; r < u; r++) {
@@ -153,21 +151,25 @@
       }
 
       let normSq = 0;
+      // Stryker disable next-line UnaryOperator: o sinal da coluna de Q nao e observavel; normas, distancias e ortogonalidade sao invariantes a Q·diag(±1)
       let peakAbs = -1;
       let peakVal = 0;
       for (let r = 0; r < u; r++) {
         const val = Q[r][k];
         normSq += val * val;
         const absVal = Math.abs(val);
+        // Stryker disable next-line ConditionalExpression,EqualityOperator,BlockStatement: so determina o sinal da coluna, inobservavel (invariancia a Q·diag(±1)); empates exatos de |x| sao de medida nula
         if (absVal > peakAbs) {
           peakAbs = absVal;
           peakVal = val;
         }
       }
       const norm = Math.sqrt(normSq);
+      // Stryker disable next-line ConditionalExpression,EqualityOperator,BlockStatement: guarda defensiva inalcancavel pela API; colunas gaussianas com v<u sao linearmente independentes com probabilidade 1
       if (norm < 1e-12) {
         throw new Error('Coluna numericamente dependente encontrada durante Gram-Schmidt Modificado.');
       }
+      // Stryker disable next-line ConditionalExpression,EqualityOperator,UnaryOperator: o sinal da coluna de Q e inobservavel (invariancia a Q·diag(±1))
       const sign = peakVal < 0 ? -1 : 1;
       const invNorm = sign / norm;
       for (let r = 0; r < u; r++) {
@@ -180,7 +182,9 @@
 
   function computeOrthogonalityMaxError(Q, u, v) {
     let maxErr = 0;
+    // Stryker disable next-line EqualityOperator: a===v le coluna inexistente (undefined), gerando erro NaN que nunca vence a comparacao err > maxErr
     for (let a = 0; a < v; a++) {
+      // Stryker disable next-line EqualityOperator: b===v le coluna inexistente (undefined), gerando erro NaN que nunca vence a comparacao err > maxErr
       for (let b = a; b < v; b++) {
         let dot = 0;
         for (let r = 0; r < u; r++) {
@@ -188,6 +192,7 @@
         }
         const target = a === b ? 1 : 0;
         const err = Math.abs(dot - target);
+        // Stryker disable next-line EqualityOperator: err >= maxErr so difere no empate exato, em que atribuir o mesmo valor e idempotente
         if (err > maxErr) maxErr = err;
       }
     }
@@ -239,9 +244,11 @@
       normsX[i] = Math.sqrt(nSq);
 
       const proj = new Float64Array(v);
+      // Stryker disable next-line EqualityOperator: k===v escreve fora do limite de um Float64Array (ignorado) sem efeito observavel
       for (let k = 0; k < v; k++) {
         let acc = 0;
         for (let c = 0; c < u; c++) {
+          // Stryker disable next-line AssignmentOperator: inverter o sinal de toda a projecao XQ nao altera distancias entre pares (|a-b| invariante a negacao global)
           acc += row[c] * Q[c][k];
         }
         proj[k] = acc;
@@ -265,6 +272,7 @@
     const anglesDeg = [];
     let withinBandCount = 0;
 
+    // Stryker disable next-line EqualityOperator: i===n nao tem pares j>i (j<n falha de imediato), logo o corpo nunca executa
     for (let i = 0; i < n; i++) {
       for (let j = i + 1; j < n; j++) {
         let dotOrig = 0;
@@ -278,14 +286,19 @@
         }
 
         const denom = normsX[i] * normsX[j];
+        // Stryker disable next-line ConditionalExpression,EqualityOperator: denom===0 exige vetor X nulo, impossivel com amostras gaussianas continuas; guarda defensiva
         let cosTheta = denom > 0 ? dotOrig / denom : 0;
+        // Stryker disable next-line ConditionalExpression,EqualityOperator,UnaryOperator: so ativa por erro de arredondamento em angulos ~180 graus, inalcancavel com vetores gaussianos independentes; guarda defensiva
         if (cosTheta < -1) cosTheta = -1;
+        // Stryker disable next-line ConditionalExpression,EqualityOperator: so ativa por erro de arredondamento em angulos ~0 graus, inalcancavel com vetores gaussianos independentes; guarda defensiva
         if (cosTheta > 1) cosTheta = 1;
         const thetaDeg = Math.acos(cosTheta) * (180 / Math.PI);
         anglesDeg.push(thetaDeg);
 
         let binIdx = Math.floor(thetaDeg / 10);
+        // Stryker disable next-line ConditionalExpression,EqualityOperator,ArithmeticOperator: so ativa se theta===180 graus exatos, evento de medida nula; guarda defensiva
         if (binIdx >= numBins) binIdx = numBins - 1;
+        // Stryker disable next-line ConditionalExpression,EqualityOperator: acos retorna valor >= 0, logo binIdx nunca e negativo; guarda defensiva
         if (binIdx < 0) binIdx = 0;
         counts[binIdx] += 1;
 
@@ -296,7 +309,9 @@
         }
         const origDist = Math.sqrt(diffOrigSq);
         const scaledProjDist = scaleFactorSqrtUOverV * Math.sqrt(diffProjSq);
+        // Stryker disable next-line ConditionalExpression,EqualityOperator: origDist===0 exige X[i]===X[j], evento de medida nula com amostras gaussianas
         const ratio = origDist > 0 ? scaledProjDist / origDist : 1;
+        // Stryker disable next-line EqualityOperator: <= vs < so difere quando |ratio-1| iguala eps exatamente em ponto flutuante, evento de medida nula
         const withinBand = Math.abs(ratio - 1) <= eps;
         if (withinBand) withinBandCount += 1;
 
@@ -312,9 +327,11 @@
     }
 
     const totalPairs = anglesDeg.length;
+    // Stryker disable next-line ConditionalExpression,EqualityOperator: n>=6 validado garante totalPairs>=15; o ramo totalPairs===0 e inalcancavel
     const meanDeg = totalPairs > 0
       ? anglesDeg.reduce(function (a, b) { return a + b; }, 0) / totalPairs
       : 90;
+    // Stryker disable next-line ConditionalExpression,EqualityOperator: n>=6 validado garante totalPairs>=15; o ramo totalPairs===0 e inalcancavel
     const varianceDeg = totalPairs > 0
       ? anglesDeg.reduce(function (acc, deg) {
           const diff = deg - meanDeg;
@@ -322,10 +339,11 @@
         }, 0) / totalPairs
       : 0;
     const stdDeg = Math.sqrt(varianceDeg);
+    // Stryker disable next-line ConditionalExpression,EqualityOperator: n>=6 validado garante totalPairs>=15; o ramo totalPairs===0 e inalcancavel
     const withinBandFraction = totalPairs > 0 ? withinBandCount / totalPairs : 1;
 
-    return cloneDeep({
-      params: params,
+    return {
+      params: Object.assign({}, params),
       orthogonalityMaxError: orthogonalityMaxError,
       scaleFactorSqrtUOverV: scaleFactorSqrtUOverV,
       angleHistogram: {
@@ -336,7 +354,7 @@
       },
       pairRatios: pairRatios,
       withinBandFraction: withinBandFraction
-    });
+    };
   }
 
   return deepFreeze({

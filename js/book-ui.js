@@ -31,12 +31,71 @@
     return Number(num).toFixed(digits).replace('.', ',');
   }
 
+  var CASE_DISPLAY_NAMES = {
+    SeqA: 'Seq A',
+    SeqB: 'Seq B',
+    SeqC: 'Seq C',
+    SeqD: 'Seq D'
+  };
+
+  function formatCaseLabel(id) {
+    return CASE_DISPLAY_NAMES[id] || String(id);
+  }
+
+  function renderDistanceMatrix(tbodyEl, distMatrix) {
+    if (!tbodyEl) return;
+    clearNode(tbodyEl);
+    var rowIds = ['SeqA', 'SeqB', 'SeqC', 'SeqD'];
+    for (var r = 0; r < 4; r++) {
+      var tr = document.createElement('tr');
+      var th = document.createElement('th');
+      th.setAttribute('scope', 'row');
+      th.textContent = formatCaseLabel(rowIds[r]);
+      tr.appendChild(th);
+      for (var c = 0; c < 4; c++) {
+        var td = document.createElement('td');
+        if (distMatrix) {
+          var val = distMatrix[r][c];
+          td.textContent = formatPt(val, 6);
+          if (r !== c && val === 0) {
+            td.style.fontWeight = '800';
+            td.style.color = '#059669';
+          }
+        } else {
+          td.textContent = '—';
+        }
+        tr.appendChild(td);
+      }
+      tbodyEl.appendChild(tr);
+    }
+  }
+
+  function renderMath() {
+    if (!window.katex || typeof window.katex.render !== 'function') return;
+    var nodes = document.querySelectorAll('[data-tex], [data-tex-block]');
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (el.closest('pre, code')) continue;
+      var displayMode = el.hasAttribute('data-tex-block');
+      var tex = (displayMode ? el.getAttribute('data-tex-block') : el.getAttribute('data-tex')) || '';
+      tex = tex.trim();
+      if (!tex) continue;
+      try {
+        window.katex.render(tex, el, { displayMode: displayMode, throwOnError: false });
+      } catch (_err) {
+        /* mantém fallback textual estático caso katex falhe */
+      }
+    }
+  }
+
   /* 1. Barra de progresso fallback (somente quando scroll-driven CSS não for suportado) */
   function initReadingProgress() {
     var fill = document.querySelector('.reading-progress-fill');
-    if (!fill) return;
-    if (typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('animation-timeline', 'scroll()')) {
-      return;
+    var noop = function () {};
+    if (!fill) return noop;
+    var reducedMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!reducedMotion && typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('animation-timeline', 'scroll()')) {
+      return noop;
     }
     var update = function () {
       var scrollable = document.documentElement.scrollHeight - window.innerHeight;
@@ -46,12 +105,15 @@
     window.addEventListener('scroll', update, { passive: true });
     window.addEventListener('resize', update, { passive: true });
     update();
+    return update;
   }
 
   /* 2. Scrollspy acessível (.active + aria-current + guarda do rodapé para #quadro-llm) */
   function initScrollspy() {
+    var nav = document.querySelector('.chapter-nav');
     var navLinks = Array.prototype.slice.call(document.querySelectorAll('.chapter-nav a[href^="#"]'));
-    if (!navLinks.length) return;
+    var noop = function () {};
+    if (!navLinks.length) return noop;
 
     var entries = [];
     for (var i = 0; i < navLinks.length; i++) {
@@ -59,18 +121,21 @@
       var target = href ? document.querySelector(href) : null;
       if (target) entries.push({ link: navLinks[i], section: target, id: href.slice(1) });
     }
-    if (!entries.length) return;
+    if (!entries.length) return noop;
 
     function setActiveId(activeId) {
+      var isSticky = nav && window.getComputedStyle(nav).position === 'sticky';
       for (var k = 0; k < entries.length; k++) {
         var isMatch = entries[k].id === activeId;
         entries[k].link.classList.toggle('active', isMatch);
         entries[k].link.setAttribute('aria-current', isMatch ? 'true' : 'false');
-        if (isMatch && typeof entries[k].link.scrollIntoView === 'function') {
-          var navRect = entries[k].link.closest('.chapter-nav')?.getBoundingClientRect();
+        if (isMatch && isSticky) {
+          var navRect = nav.getBoundingClientRect();
           var linkRect = entries[k].link.getBoundingClientRect();
-          if (navRect && (linkRect.top < navRect.top + 8 || linkRect.bottom > navRect.bottom - 8)) {
-            entries[k].link.scrollIntoView({ block: 'nearest' });
+          if (linkRect.top < navRect.top + 8) {
+            nav.scrollTop += linkRect.top - navRect.top - 8;
+          } else if (linkRect.bottom > navRect.bottom - 8) {
+            nav.scrollTop += linkRect.bottom - navRect.bottom + 8;
           }
         }
       }
@@ -106,15 +171,20 @@
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll, { passive: true });
     updateActive();
+    return updateActive;
   }
 
-  /* 3. Alternadores declarativos (#d01, #d08, #d11) */
+  /* 3. Alternadores declarativos isolados por grupo */
   function initToggleGroups() {
     var groups = document.querySelectorAll('[data-toggle-group]');
     for (var g = 0; g < groups.length; g++) {
       (function (group) {
-        var buttons = Array.prototype.slice.call(group.querySelectorAll('[data-state]'));
-        var panels = Array.prototype.slice.call(group.querySelectorAll('[data-panel]'));
+        var buttons = Array.prototype.slice.call(group.querySelectorAll('[data-state]')).filter(function (el) {
+          return el.closest('[data-toggle-group]') === group;
+        });
+        var panels = Array.prototype.slice.call(group.querySelectorAll('[data-panel]')).filter(function (el) {
+          return el.closest('[data-toggle-group]') === group;
+        });
 
         function selectState(stateName) {
           for (var i = 0; i < buttons.length; i++) {
@@ -162,6 +232,7 @@
     var histSvg = widget.querySelector('[data-testid="jl-hist-svg"]');
     var scatterSvg = widget.querySelector('[data-testid="jl-scatter-svg"]');
     var resetBtn = widget.querySelector('[data-testid="jl-reset"]');
+    var presetBtns = Array.prototype.slice.call(widget.querySelectorAll('[data-jl-preset]'));
 
     function clampVForU(uVal) {
       var maxAllowed = Math.min(engine.LIMITS.vMax, uVal - 1);
@@ -368,7 +439,10 @@
 
     var rafId = null;
     function renderNow() {
-      rafId = null;
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
       var uVal = parseInt(uSlider.value, 10);
       clampVForU(uVal);
       var vVal = parseInt(vSlider.value, 10);
@@ -407,14 +481,33 @@
       rafId = window.requestAnimationFrame(renderNow);
     }
 
-    [uSlider, vSlider, nSlider, epsSlider].forEach(function (sl) {
+    if (uSlider) {
+      uSlider.addEventListener('input', function () {
+        clampVForU(parseInt(uSlider.value, 10));
+        scheduleRender();
+      });
+    }
+    [vSlider, nSlider, epsSlider].forEach(function (sl) {
       if (sl) sl.addEventListener('input', scheduleRender);
     });
+
+    for (var p = 0; p < presetBtns.length; p++) {
+      presetBtns[p].addEventListener('click', function (ev) {
+        var raw = (ev.currentTarget.getAttribute('data-jl-preset') || '').split(',');
+        var presetU = parseInt(raw[0], 10);
+        var presetV = parseInt(raw[1], 10);
+        if (!Number.isInteger(presetU) || !Number.isInteger(presetV)) return;
+        uSlider.value = String(presetU);
+        clampVForU(presetU);
+        vSlider.value = String(Math.min(presetV, parseInt(vSlider.max, 10)));
+        renderNow();
+      });
+    }
 
     if (resetBtn) {
       resetBtn.addEventListener('click', function () {
         uSlider.value = String(engine.DEFAULTS.u);
-        vSlider.max = String(engine.LIMITS.vMax);
+        clampVForU(engine.DEFAULTS.u);
         vSlider.value = String(engine.DEFAULTS.v);
         nSlider.value = String(engine.DEFAULTS.n);
         epsSlider.value = String(engine.DEFAULTS.eps);
@@ -439,6 +532,7 @@
     };
 
     var caseBtns = Array.prototype.slice.call(widget.querySelectorAll('[data-sweep-case]'));
+    var jumpBtns = Array.prototype.slice.call(widget.querySelectorAll('[data-sweep-jump]'));
     var prevBtn = widget.querySelector('[data-testid="sweep-prev"]');
     var nextBtn = widget.querySelector('[data-testid="sweep-next"]');
     var playBtn = widget.querySelector('[data-testid="sweep-play"]');
@@ -461,7 +555,21 @@
       }
       if (playBtn) {
         playBtn.textContent = 'Reproduzir';
+        playBtn.setAttribute('aria-pressed', 'false');
       }
+    }
+
+    function syncSelectedCoord(targetStep, st) {
+      if (targetStep < 6) {
+        state.selectedCoord = null;
+        return;
+      }
+      if (state.selectedCoord && st.activeCoords.some(function (c) {
+        return c.fortranIndex === state.selectedCoord.fortranIndex;
+      })) {
+        return;
+      }
+      state.selectedCoord = st.activeCoords[0] || null;
     }
 
     function buildNarration(st, caseInfo) {
@@ -770,31 +878,7 @@
     }
 
     function renderDistanceTable(st) {
-      if (!distBodyEl) return;
-      clearNode(distBodyEl);
-      var labels = ['Seq A', 'Seq B', 'Seq C', 'Seq D'];
-      for (var r = 0; r < 4; r++) {
-        var tr = document.createElement('tr');
-        var th = document.createElement('th');
-        th.setAttribute('scope', 'row');
-        th.textContent = labels[r];
-        tr.appendChild(th);
-        for (var c = 0; c < 4; c++) {
-          var td = document.createElement('td');
-          if (st.distMatrix) {
-            var val = st.distMatrix[r][c];
-            td.textContent = formatPt(val, 6);
-            if (r !== c && val === 0) {
-              td.style.fontWeight = '800';
-              td.style.color = '#059669';
-            }
-          } else {
-            td.textContent = '—';
-          }
-          tr.appendChild(td);
-        }
-        distBodyEl.appendChild(tr);
-      }
+      renderDistanceMatrix(distBodyEl, st.distMatrix);
     }
 
     function renderTreeSvg(st) {
@@ -952,6 +1036,13 @@
         caseBtns[i].setAttribute('aria-pressed', active ? 'true' : 'false');
       }
 
+      for (var j = 0; j < jumpBtns.length; j++) {
+        var btnStep = parseInt(jumpBtns[j].getAttribute('data-sweep-jump'), 10);
+        var isStepMatch = btnStep === state.step;
+        jumpBtns[j].classList.toggle('active', isStepMatch);
+        jumpBtns[j].setAttribute('aria-pressed', isStepMatch ? 'true' : 'false');
+      }
+
       if (prevBtn) prevBtn.disabled = state.step === 0;
       if (nextBtn) nextBtn.disabled = state.step === engine.MAX_STEP;
       if (stepLabelEl) stepLabelEl.textContent = 'Passo ' + state.step + ' / ' + engine.MAX_STEP;
@@ -986,7 +1077,20 @@
       caseBtns[b].addEventListener('click', function (ev) {
         stopPlay();
         state.caseId = ev.currentTarget.getAttribute('data-sweep-case');
-        state.selectedCoord = null;
+        var nextSt = engine.getStepState(state.caseId, state.step);
+        syncSelectedCoord(state.step, nextSt);
+        renderAll();
+      });
+    }
+
+    for (var jb = 0; jb < jumpBtns.length; jb++) {
+      jumpBtns[jb].addEventListener('click', function (ev) {
+        var targetStep = parseInt(ev.currentTarget.getAttribute('data-sweep-jump'), 10);
+        if (!Number.isInteger(targetStep) || targetStep < 0 || targetStep > engine.MAX_STEP) return;
+        stopPlay();
+        state.step = targetStep;
+        var nextSt = engine.getStepState(state.caseId, targetStep);
+        syncSelectedCoord(targetStep, nextSt);
         renderAll();
       });
     }
@@ -1032,6 +1136,7 @@
           renderAll();
         }
         playBtn.textContent = 'Pausar';
+        playBtn.setAttribute('aria-pressed', 'true');
         state.timerId = window.setInterval(function () {
           if (state.step >= engine.MAX_STEP) {
             stopPlay();
@@ -1108,12 +1213,101 @@
     }
   }
 
+  /* 5b. Extensões do Estágio 4 (#ext-mascara e #ext-mr-epsilon) */
+  function initStage4Extensions() {
+    if (!window.SWeePEngine) return;
+    var engine = window.SWeePEngine;
+
+    var alphaSel = document.querySelector('[data-ext-alphabet]');
+    var maskSel = document.querySelector('[data-ext-mask]');
+    var profSel = document.querySelector('[data-ext-profile]');
+    var kEl = document.querySelector('[data-testid="ext-mask-k"]');
+    var dimsEl = document.querySelector('[data-testid="ext-mask-dims"]');
+    var uEl = document.querySelector('[data-testid="ext-mask-u"]');
+    var ramEl = document.querySelector('[data-testid="ext-mask-ram"]');
+    var winEl = document.querySelector('[data-testid="ext-mask-windows"]');
+    var ratioEl = document.querySelector('[data-testid="ext-mask-ratio"]');
+    var occEl = document.querySelector('[data-testid="ext-mask-occupancy"]');
+    var alertEl = document.querySelector('[data-testid="ext-mask-alert"]');
+
+    var alertMessages = {
+      ok: 'Regime saudável: matriz esparsa bem comportada e memória moderada para B (u × 600).',
+      warn: 'Atenção operacional: ocupação elevada ou matriz B (u × 600) ≥ 1 GiB — avalie ampliar a máscara ou reservar RAM.',
+      critical: 'Regime crítico (colisão alta): a ocupação ultrapassou 50% das células; amplie o número de bits ativos da máscara.'
+    };
+
+    function formatRamIec(mib) {
+      if (mib >= 1024) {
+        return formatPt(mib / 1024, 1) + ' GiB';
+      }
+      return formatPt(mib, 1) + ' MiB';
+    }
+
+    function renderMaskCalc() {
+      if (!alphaSel || !maskSel || !profSel) return;
+      var m = engine.computeMaskMetrics(alphaSel.value, maskSel.value, profSel.value);
+      if (kEl) kEl.textContent = String(m.k) + ' resíduos (ativos: ' + m.activeBits + ', gap: ' + (m.k - m.activeBits) + ')';
+      if (dimsEl) dimsEl.textContent = m.matrixRows.toLocaleString('pt-BR') + ' × ' + m.matrixCols.toLocaleString('pt-BR');
+      if (uEl) uEl.textContent = m.u.toLocaleString('pt-BR');
+      if (ramEl) ramEl.textContent = formatRamIec(m.bMatrixMiB);
+      if (winEl) winEl.textContent = m.nWindows.toLocaleString('pt-BR');
+      if (ratioEl) ratioEl.textContent = formatPt(m.loadRatio, 2);
+      if (occEl) occEl.textContent = formatPt(m.occupancyFraction * 100, 1) + '%';
+      if (alertEl) {
+        alertEl.className = 'alert-banner alert--' + m.alertLevel;
+        alertEl.textContent = alertMessages[m.alertLevel] || '';
+      }
+    }
+
+    [alphaSel, maskSel, profSel].forEach(function (sel) {
+      if (sel) sel.addEventListener('change', renderMaskCalc);
+    });
+    renderMaskCalc();
+
+    var epsSlider = document.querySelector('[data-ext-eps]');
+    var epsValEl = document.querySelector('[data-testid="ext-mr-eps-val"]');
+    var mrDistBody = document.querySelector('[data-testid="ext-mr-dist-table"]');
+    var mrUpgmaList = document.querySelector('[data-testid="ext-mr-upgma-list"]');
+
+    function renderMrEpsilon() {
+      if (!epsSlider) return;
+      var epsVal = parseFloat(epsSlider.value);
+      var st = engine.getMrEpsilonState(epsVal);
+      if (epsValEl) epsValEl.textContent = formatPt(st.epsPrime, 2);
+      renderDistanceMatrix(mrDistBody, st.distMatrix);
+      if (mrUpgmaList) {
+        clearNode(mrUpgmaList);
+        var merges = st.upgma.merges;
+        for (var i = 0; i < merges.length; i++) {
+          var mg = merges[i];
+          var li = document.createElement('li');
+          li.textContent = mg.clusterId + ': ' + formatCaseLabel(mg.leftId) + ' + ' +
+            formatCaseLabel(mg.rightId) + ' (altura h = ' + formatPt(mg.height, 6) + ')';
+          mrUpgmaList.appendChild(li);
+        }
+      }
+    }
+
+    if (epsSlider) {
+      epsSlider.addEventListener('input', renderMrEpsilon);
+      renderMrEpsilon();
+    }
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
-    initReadingProgress();
-    initScrollspy();
+    renderMath();
+    var refreshProgress = initReadingProgress();
+    var refreshSpy = initScrollspy();
     initToggleGroups();
     initJLLab();
     initSweepSimulator();
+    initStage4Extensions();
     initCopyButtons();
+    if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
+      document.fonts.ready.then(function () {
+        refreshProgress();
+        refreshSpy();
+      });
+    }
   });
 })();

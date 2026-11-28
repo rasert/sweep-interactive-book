@@ -4,3 +4,6 @@ __pycache__/
 .DS_Store
 tmp/
 /tmp/sweep-book-shots/
+node_modules/
+reports/
+formal/.lake/

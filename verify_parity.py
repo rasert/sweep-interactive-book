@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 from scipy.cluster.hierarchy import linkage
 from scipy.spatial.distance import pdist, squareform
-from scipy.sparse import csr_matrix
+from scipy.sparse import csr_matrix, vstack
 
 ROOT = Path(__file__).resolve().parent
 INDEX_HTML = ROOT / "index.html"
@@ -165,6 +165,71 @@ def extract_python_from_html(html_path: Path) -> str:
     return "\n\n".join(block.strip("\n") for block in parser.blocks) + "\n"
 
 
+def sieve_primes(count: int) -> list[int]:
+    """Retorna os primeiros `count` números primos (1-based: [2, 3, 5, ...])."""
+    if count <= 0:
+        return []
+    primes: list[int] = []
+    candidate = 2
+    while len(primes) < count:
+        is_p = True
+        limit = int(candidate ** 0.5)
+        for p in primes:
+            if p > limit:
+                break
+            if candidate % p == 0:
+                is_p = False
+                break
+        if is_p:
+            primes.append(candidate)
+        candidate += 1
+    return primes
+
+
+def compute_mr_reference(
+    peptides: list[str],
+    eps_prime: float,
+    v_map: dict[str, int],
+    f_vigesimal_fn,
+) -> tuple[dict[int, dict], csr_matrix]:
+    """Calcula coordenadas ponderadas M_r em espaço logarítmico e vetor esparso 1x160_000."""
+    positions_by_idx: dict[int, list[int]] = {}
+    offset = 0
+    for pep in peptides:
+        for start in range(len(pep) - 4):
+            win = pep[start : start + 5]
+            if any(ch not in v_map for ch in win):
+                continue
+            x = f_vigesimal_fn(win[:2])
+            y = f_vigesimal_fn(win[3:5])
+            fortran_idx = (y - 1) * 400 + (x - 1)
+            global_m = offset + start + 1
+            positions_by_idx.setdefault(fortran_idx, []).append(global_m)
+        offset += len(pep)
+
+    max_m = max((max(pos) for pos in positions_by_idx.values()), default=0)
+    primes = sieve_primes(max_m) if eps_prime > 0.0 else []
+
+    coords_info: dict[int, dict] = {}
+    cols: list[int] = []
+    data: list[float] = []
+    for f_idx in sorted(positions_by_idx):
+        pos_list = positions_by_idx[f_idx]
+        lam = len(pos_list)
+        if eps_prime == 0.0:
+            val = 1.0
+        else:
+            log_sum = sum(float(np.log(primes[m - 1])) for m in pos_list)
+            val = float(np.exp((eps_prime / lam) * log_sum))
+        coords_info[f_idx] = {"positions": pos_list, "lambda": lam, "value": val}
+        cols.append(f_idx)
+        data.append(val)
+
+    rows = [0] * len(cols)
+    mat = csr_matrix((data, (rows, cols)), shape=(1, 160_000), dtype=np.float64)
+    return coords_info, mat
+
+
 def load_js_ground_truth() -> dict:
     if not SWEEP_ENGINE_JS.is_file():
         raise FileNotFoundError(f"Motor JS não encontrado: {SWEEP_ENGINE_JS}")
@@ -173,11 +238,17 @@ def load_js_ground_truth() -> dict:
         "const proj = eng.getAllProjected();"
         "const labels = eng.CASE_IDS;"
         "const upgma = eng.computeUpgma(labels, proj.distMatrix);"
+        "const negFInv = [[1,0],[1,-1],[1,1.5],[1,true],[true,2]].map(([c,l]) => {"
+        "  try { eng.fInverse(c, l); return false; } catch (e) { return e instanceof RangeError; }"
+        "});"
         "console.log(JSON.stringify({"
         "  UNION_INDICES: eng.UNION_INDICES,"
         "  R_SUB: eng.R_SUB,"
         "  proj: proj,"
-        "  upgma: upgma"
+        "  upgma: upgma,"
+        "  negFInv: negFInv,"
+        "  mr05: eng.getMrEpsilonState(0.5),"
+        "  dupMr: eng.computeMrCoords(['MLAKVMLAKV'], 0.5)"
         "}));"
     )
     res = subprocess.run(
@@ -220,6 +291,15 @@ def run_audit() -> int:
     assert ns["f_vigesimal"]("ML") == 213, "f_vigesimal('ML') != 213"
     assert ns["f_inverse"](213, 2) == "ML", "f_inverse(213, 2) != 'ML'"
 
+    # Validação negativa de f_inverse espelhando JS RangeError
+    for bad_code, bad_len in [(1, 0), (1, -1), (1, True), (1, 1.5), (True, 2)]:
+        raised = False
+        try:
+            ns["f_inverse"](bad_code, bad_len)
+        except ValueError:
+            raised = True
+        assert raised, f"f_inverse({bad_code!r}, {bad_len!r}) deveria lançar ValueError"
+
     # 2. Binarização explícita em janela duplicada ['MLAKVMLAKV'] (6 janelas, 1 repetida -> 5 únicas)
     w_dup = ns["build_sparse_hdv"]([["MLAKVMLAKV"]])
     assert w_dup.shape == (1, 160_000), f"shape inesperado para w_dup: {w_dup.shape}"
@@ -257,13 +337,47 @@ def run_audit() -> int:
     err_ws = float(np.max(np.abs(w_s - w_s_js)))
     err_dist = float(np.max(np.abs(dist_py - dist_js)))
     err_upgma = float(np.max(np.abs(heights_py - heights_js)))
-    max_err = max(err_rsub, err_ws, err_dist, err_upgma)
+
+    assert all(js_data["negFInv"]), f"Node deveria rejeitar entradas negativas em fInverse: {js_data['negFInv']}"
+
+    # 5. Paridade M_r (eps_prime = 0.5) em ["MLAKVMLAKV"] e nos 4 casos curados
+    dup_info, _ = compute_mr_reference(["MLAKVMLAKV"], 0.5, ns["V_MAP"], ns["f_vigesimal"])
+    js_dup_coords = {c["fortranIndex"]: c for c in js_data["dupMr"]["coords"]}
+    assert set(dup_info) == set(js_dup_coords), "Coordenadas M_r divergem em ['MLAKVMLAKV']"
+    err_dup_mr = 0.0
+    for f_idx, py_c in dup_info.items():
+        js_c = js_dup_coords[f_idx]
+        assert py_c["positions"] == js_c["positions"] and py_c["lambda"] == js_c["lambda"]
+        err_dup_mr = max(err_dup_mr, abs(py_c["value"] - js_c["value"]))
+
+    mr_rows = [
+        compute_mr_reference(CURATED_CASES[cid], 0.5, ns["V_MAP"], ns["f_vigesimal"])[1]
+        for cid in CASE_ORDER
+    ]
+    w_mr_sparse = vstack(mr_rows, format="csr")
+    w_s_mr_py = ns["project_sweep"](w_mr_sparse, r_s)
+    dist_mr_py, z_mr_py = ns["cluster_upgma"](w_s_mr_py)
+
+    w_s_mr_js = np.asarray(
+        [js_data["mr05"]["cases"][cid]["ws"] for cid in CASE_ORDER],
+        dtype=np.float64,
+    )
+    dist_mr_js = np.asarray(js_data["mr05"]["distMatrix"], dtype=np.float64)
+    heights_mr_js = np.asarray([m["height"] for m in js_data["mr05"]["upgma"]["merges"]], dtype=np.float64)
+    heights_mr_py = np.asarray(z_mr_py[:, 2], dtype=np.float64)
+
+    err_mr_ws = float(np.max(np.abs(w_s_mr_py - w_s_mr_js)))
+    err_mr_dist = float(np.max(np.abs(dist_mr_py - dist_mr_js)))
+    err_mr_upgma = float(np.max(np.abs(heights_mr_py - heights_mr_js)))
+
+    max_err = max(err_rsub, err_ws, err_dist, err_upgma, err_dup_mr, err_mr_ws, err_mr_dist, err_mr_upgma)
 
     print(f"Paridade UNION_INDICES: OK ({len(union_py)} índices)")
     print(f"Erro máximo R_SUB:      {err_rsub:.3e}")
     print(f"Erro máximo W_s (4×8):  {err_ws:.3e}")
     print(f"Erro máximo dist (4×4): {err_dist:.3e}")
     print(f"Erro máximo UPGMA (h):  {err_upgma:.3e}")
+    print(f"Erro máximo M_r (0.5):  {max(err_dup_mr, err_mr_ws, err_mr_dist, err_mr_upgma):.3e}")
     print(f"Binarização W_dup:      OK (nnz={w_dup.nnz}, all==1.0)")
 
     if max_err > TOLERANCE:

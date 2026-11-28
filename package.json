@@ -1,13 +1,18 @@
 {
   "name": "sweep-interactive-book",
   "private": true,
-  "version": "1.0.0",
-  "description": "Livro didático interativo 100% offline sobre o algoritmo SWeeP (Spaced Words Projection, UFPR)",
+  "version": "2.0.0",
+  "description": "Livro didático interativo 100% offline e GitHub Pages sobre o algoritmo SWeeP (Spaced Words Projection, UFPR)",
   "engines": {
     "node": ">=22.4.0"
   },
   "scripts": {
     "test": "node --test tests/engines.test.js",
-    "test:visual": "node tests/visual-check.mjs"
+    "test:visual": "node tests/visual-check.mjs",
+    "test:mutation": "stryker run",
+    "test:formal": "bash formal/scripts/audit-proof.sh"
+  },
+  "devDependencies": {
+    "@stryker-mutator/core": "^9.0.0"
   }
 }

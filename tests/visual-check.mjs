@@ -11,7 +11,10 @@ import { join } from 'node:path';
 const SHOTS_DIR = '/tmp/sweep-book-shots';
 const PAGE_URL = new URL('../index.html', import.meta.url).href;
 const ALLOWED_SCHEMES = ['file:', 'data:', 'blob:', 'about:'];
+// Viewports auditados: celular (390×844), tablet (768×1024) e 4 desktops (1024×768 a 1920×1080).
 const VIEWPORTS = [
+  [390, 844],
+  [768, 1024],
   [1024, 768],
   [1280, 720],
   [1440, 900],
@@ -104,7 +107,6 @@ async function launchChrome(bin) {
     '--remote-debugging-port=0',
     '--disable-gpu',
     '--hide-scrollbars',
-    '--allow-file-access-from-files',
     '--user-data-dir=' + userDataDir,
     '--no-first-run',
     '--no-default-browser-check',
@@ -155,6 +157,20 @@ async function launchChrome(bin) {
   return { proc, wsUrl: pageWsUrl, userDataDir };
 }
 
+const fontAuditProbe = `(async () => {
+  await document.fonts.ready;
+  const fonts = Array.from(document.fonts).map((f) => ({
+    family: f.family.replace(/^['"]|['"]$/g, ''),
+    status: f.status
+  }));
+  return {
+    total: fonts.length,
+    fontErrors: fonts.filter((f) => f.status === 'error').length,
+    katexMainLoaded: fonts.some((f) => f.family === 'KaTeX_Main' && f.status === 'loaded'),
+    katexMathLoaded: fonts.some((f) => f.family === 'KaTeX_Math' && f.status === 'loaded')
+  };
+})()`;
+
 const svgContainmentProbe = `(() => {
   const root = document.documentElement;
   const badTexts = [];
@@ -162,7 +178,7 @@ const svgContainmentProbe = `(() => {
   const svgs = Array.from(document.querySelectorAll('svg'));
   for (let idx = 0; idx < svgs.length; idx++) {
     const svg = svgs[idx];
-    if (svg.closest('[hidden]')) continue;
+    if (svg.closest('[hidden], .katex')) continue;
     const cs = getComputedStyle(svg);
     if (cs.display === 'none' || cs.visibility === 'hidden') continue;
     svg.scrollIntoView({ block: 'center', behavior: 'instant' });
@@ -287,8 +303,8 @@ async function main() {
       writeFileSync(join(SHOTS_DIR, name), Buffer.from(r.data, 'base64'));
     };
 
-    // Bloco 1: Varredura nos 4 viewports desktop
-    section('Bloco 1 — Contenção horizontal, zero canvas e SVGs nos 4 viewports');
+    // Bloco 1: Varredura nos 6 viewports (mobile, tablet, desktop) + retenção de scroll
+    section('Bloco 1 — Contenção horizontal, retenção de scroll, zero canvas e SVGs em 6 viewports');
     for (const [w, h] of VIEWPORTS) {
       await setViewport(w, h);
       await coldLoad();
@@ -308,75 +324,229 @@ async function main() {
       if (!probe.overflowX && probe.canvasCount === 0 && !probe.zeroSvgs.length && !probe.badTexts.length) {
         ok(`${w}×${h}: zero overflow, zero canvas, todos SVGs contidos`);
       }
-      if (w === 1024 || w === 1280) {
-        await cdp.eval('window.scrollTo(0, 0)');
+      if (w === 390 || w === 1280) {
+        await cdp.eval(`window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })`);
+        await rafs();
+        const sy = await cdp.eval('window.scrollY');
+        if (!(sy > 0)) {
+          fail(`${w}×${h}: scroll vertical bloqueado (scrollY=${sy})`);
+        } else {
+          ok(`${w}×${h}: scroll vertical preservado (scrollY=${Math.round(sy)}px)`);
+        }
+      }
+      if (w === 390 || w === 1024 || w === 1280) {
+        await cdp.eval(`window.scrollTo({ top: 0, behavior: 'instant' })`);
         await rafs();
         await shot(`book-top-${w}x${h}.png`);
       }
     }
 
-    // Bloco 2: Testes interativos completos em 1280×720
-    section('Bloco 2 — Scrollspy, Alternadores (#d01/#d08/#d11), Lab JL, Simulador SWeeP e Cópia');
+    // Bloco 2: Testes estruturais, KaTeX offline, alternadores, extensões e simuladores em 1280×720
+    section('Bloco 2 — Estrutura (19 links, títulos, KaTeX), Alternadores, Lab JL, Simulador SWeeP e Extensões');
     await setViewport(1280, 720);
     await coldLoad();
 
-    // 2.1 Alternâncias declarativas #d01, #d08, #d11 + inspeção SVG dos painéis ocultos
+    const fontAudit = async (label) => {
+      const audit = await cdp.eval(fontAuditProbe);
+      if (audit.fontErrors !== 0 || !audit.katexMainLoaded || !audit.katexMathLoaded) {
+        fail(`auditoria de fontes (${label}) falhou: ${JSON.stringify(audit)}`);
+      } else {
+        ok(`fontes KaTeX auditadas (${label}): Main/Math loaded, zero erros (${audit.total} faces)`);
+      }
+    };
+    await fontAudit('carregamento inicial');
+
+    const structureCheck = await cdp.eval(`(async () => {
+      const katexCount = document.querySelectorAll('.katex').length;
+      const katexErrorCount = document.querySelectorAll('.katex-error').length;
+      const navLinks = document.querySelectorAll('.chapter-nav a').length;
+      const headings = Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6')).map((el) => Number(el.tagName.slice(1)));
+      const hasH6 = headings.includes(6);
+      const stageCount = document.querySelectorAll('.stage-section').length;
+      const chapterCount = document.querySelectorAll('.chapter-card').length;
+      const navGroupCount = document.querySelectorAll('.chapter-nav .nav-group-title').length;
+      const texCount = document.querySelectorAll('[data-tex], [data-tex-block]').length;
+      const leakedSemicolon = document.body.innerText.includes('\\\\;');
+      let badHierarchy = headings.length === 0 || headings[0] !== 1 ? ['início sem h1'] : [];
+      for (let i = 1; i < headings.length; i++) {
+        if (headings[i] > headings[i - 1] + 1) {
+          badHierarchy.push('h' + headings[i - 1] + ' -> h' + headings[i]);
+        }
+      }
+      const d01PanelCount = document.querySelectorAll('[data-toggle-group="d01"] [data-panel]').length;
+      return {
+        katexCount,
+        katexErrorCount,
+        hasH6,
+        stageCount,
+        chapterCount,
+        navGroupCount,
+        texCount,
+        leakedSemicolon,
+        navLinks,
+        badHierarchy,
+        d01PanelCount
+      };
+    })()`);
+
+    ok(`KaTeX renderizado (count=${structureCheck.katexCount}, errors=${structureCheck.katexErrorCount})`);
+    if (structureCheck.katexCount !== structureCheck.texCount) {
+      fail(`KaTeX renderizou ${structureCheck.katexCount} fórmulas, mas há ${structureCheck.texCount} [data-tex]/[data-tex-block]`);
+    }
+    if (structureCheck.leakedSemicolon) {
+      fail('texto visível contém "\\;" vazado');
+    }
+    if (structureCheck.hasH6) fail('documento contém <h6>');
+    if (structureCheck.stageCount !== 5) fail(`esperadas 5 .stage-section, encontradas ${structureCheck.stageCount}`);
+    if (structureCheck.chapterCount !== 19) fail(`esperados 19 .chapter-card, encontrados ${structureCheck.chapterCount}`);
+    if (structureCheck.navGroupCount !== 5) fail(`esperados 5 grupos no nav, encontrados ${structureCheck.navGroupCount}`);
+    if (structureCheck.katexCount < 5 || structureCheck.katexErrorCount > 0) {
+      fail(`renderização KaTeX inválida (count=${structureCheck.katexCount}, errors=${structureCheck.katexErrorCount})`);
+    }
+    if (structureCheck.navLinks !== 19) {
+      fail(`.chapter-nav deve ter 19 links, encontrados ${structureCheck.navLinks}`);
+    } else {
+      ok('.chapter-nav possui exatamente 19 links');
+    }
+    if (structureCheck.badHierarchy.length) {
+      fail(`hierarquia de títulos descontínua: ${structureCheck.badHierarchy.join(', ')}`);
+    } else {
+      ok('hierarquia de títulos contínua (h1..h5)');
+    }
+    if (structureCheck.d01PanelCount !== 2) {
+      fail(`esperados 2 painéis em d01, encontrados ${structureCheck.d01PanelCount}`);
+    }
+
+    // 2.1 Alternâncias declarativas #d01, #d08, #d11 e stage4-ext
     for (const [group, states] of [
       ['d01', ['fatiado', 'bruto']],
       ['d08', ['mb', 'mr']],
-      ['d11', ['passo2', 'passo3', 'passo1']]
+      ['d11', ['passo2', 'passo3', 'passo1']],
+      ['stage4-ext', ['mr-epsilon', 'mascara']]
     ]) {
       for (const stName of states) {
         const toggled = await cdp.eval(`(() => {
           const btn = document.querySelector('[data-toggle-group="${group}"] [data-state="${stName}"]');
-          btn.click();
           const panel = document.querySelector('[data-toggle-group="${group}"] [data-panel="${stName}"]');
+          if (!btn || !panel) return { missing: true };
+          btn.click();
           return {
             pressed: btn.getAttribute('aria-pressed'),
-            hidden: panel.hasAttribute('hidden')
+            hidden: panel.hasAttribute('hidden'),
+            katexErr: document.querySelectorAll('.katex-error').length
           };
         })()`);
         await rafs();
-        if (toggled.pressed !== 'true' || toggled.hidden) {
-          fail(`alternância ${group}:${stName} falhou (pressed=${toggled.pressed}, hidden=${toggled.hidden})`);
+        if (toggled.missing || toggled.pressed !== 'true' || toggled.hidden || toggled.katexErr > 0) {
+          fail(`alternância ${group}:${stName} falhou (${JSON.stringify(toggled)})`);
         }
         const probe = await cdp.eval(svgContainmentProbe);
         if (probe.badTexts.length) {
           fail(`SVG fora do viewBox após alternar ${group}:${stName}: ${probe.badTexts.join(', ')}`);
         }
       }
+      await fontAudit(`após alternar ${group}`);
       ok(`alternador ${group} verificado em todos os painéis`);
     }
 
-    // 2.2 Laboratório Interativo JL
+    // 2.2 Laboratório Interativo JL (presets, clamp u=10->v e reset)
+    await cdp.eval(`(() => {
+      const el = document.querySelector('#lab-jl');
+      el?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    })()`);
     const jlBefore = await cdp.eval(`(() => ({
       mean: document.querySelector('[data-testid="jl-mean-deg"]').textContent,
       band: document.querySelector('[data-testid="jl-within-band"]').textContent
     }))()`);
     await cdp.eval(`(() => {
-      const el = document.querySelector('#lab-jl');
-      el.scrollIntoView({ block: 'center', behavior: 'instant' });
-      const u = document.querySelector('[data-jl-param="u"]');
-      const v = document.querySelector('[data-jl-param="v"]');
-      u.value = '500';
-      u.dispatchEvent(new Event('input', { bubbles: true }));
-      v.value = '48';
-      v.dispatchEvent(new Event('input', { bubbles: true }));
+      const p500 = document.querySelector('[data-jl-preset="500,48"]');
+      if (p500) p500.click();
     })()`);
     await rafs();
-    const jlAfter = await cdp.eval(`(() => ({
+    const jlAfterPreset = await cdp.eval(`(() => ({
+      u: document.querySelector('[data-jl-param="u"]').value,
+      v: document.querySelector('[data-jl-param="v"]').value,
       mean: document.querySelector('[data-testid="jl-mean-deg"]').textContent,
       band: document.querySelector('[data-testid="jl-within-band"]').textContent
     }))()`);
-    if (jlBefore.mean === jlAfter.mean && jlBefore.band === jlAfter.band) {
-      fail('Lab JL não atualizou métricas ao alterar sliders u e v');
+    if (jlAfterPreset.u !== '500' || jlAfterPreset.v !== '48' || (jlBefore.mean === jlAfterPreset.mean && jlBefore.band === jlAfterPreset.band)) {
+      fail(`preset [data-jl-preset="500,48"] não atualizou Lab JL (${JSON.stringify(jlAfterPreset)})`);
     } else {
-      ok(`Lab JL atualizado: μ=${jlAfter.mean}, banda=${jlAfter.band}`);
+      ok(`preset 500,48 no Lab JL: μ=${jlAfterPreset.mean}, banda=${jlAfterPreset.band}`);
+    }
+
+    const jlClamp = await cdp.eval(`(() => {
+      const u = document.querySelector('[data-jl-param="u"]');
+      const v = document.querySelector('[data-jl-param="v"]');
+      u.value = '10';
+      u.dispatchEvent(new Event('input', { bubbles: true }));
+      return { max: Number(v.max), val: Number(v.value) };
+    })()`);
+    await rafs();
+    if (!(jlClamp.max <= 10 && jlClamp.val <= 10)) {
+      fail(`Lab JL não limitou v quando u=10 (${JSON.stringify(jlClamp)})`);
+    } else {
+      ok(`Lab JL limitou v corretamente quando u=10 (v=${jlClamp.val}, max=${jlClamp.max})`);
+    }
+
+    const jlResetOk = await cdp.eval(`(() => {
+      const p200 = document.querySelector('[data-jl-preset="200,4"]');
+      const resetBtn = document.querySelector('[data-testid="jl-reset"]');
+      if (!p200 || !resetBtn) return { missing: true };
+      p200.click();
+      resetBtn.click();
+      return {
+        u: document.querySelector('[data-jl-param="u"]').value,
+        v: document.querySelector('[data-jl-param="v"]').value
+      };
+    })()`);
+    await rafs();
+    if (jlResetOk.missing || jlResetOk.u !== '200' || jlResetOk.v !== '24') {
+      fail(`botão jl-reset falhou (${JSON.stringify(jlResetOk)})`);
+    } else {
+      ok('botão jl-reset restaurado para u=200, v=24');
     }
     await shot('jl-lab-1280x720.png');
 
-    // 2.3 Simulador SWeeP 0..12, casos e clique em [data-coord]
+    // 2.3 Simulador SWeeP 0..12, saltos rápidos (interrompendo play), casos e clique em [data-coord]
     await cdp.eval(`document.querySelector('#sim-sweep').scrollIntoView({ block: 'start', behavior: 'instant' })`);
+    await rafs();
+
+    // Testa clique em [data-sweep-jump] interrompendo Reproduzir
+    const jumpStopState = await cdp.eval(`(() => {
+      const play = document.querySelector('[data-testid="sweep-play"]');
+      const jump = document.querySelector('[data-sweep-jump="6"]');
+      if (!play || !jump) return { missing: true };
+      play.click();
+      const wasPlaying = play.getAttribute('aria-pressed');
+      jump.click();
+      return {
+        wasPlaying,
+        nowPlaying: play.getAttribute('aria-pressed'),
+        stepLabel: document.querySelector('[data-testid="sweep-step-label"]').textContent.trim()
+      };
+    })()`);
+    await new Promise((r) => setTimeout(r, 1100));
+    await rafs();
+    const afterWaitLabel = await cdp.eval(`document.querySelector('[data-testid="sweep-step-label"]').textContent.trim()`);
+    if (jumpStopState.missing || jumpStopState.wasPlaying !== 'true' || jumpStopState.nowPlaying !== 'false' || jumpStopState.stepLabel !== 'Passo 6 / 12' || afterWaitLabel !== 'Passo 6 / 12') {
+      fail(`salto [data-sweep-jump="6"] não interrompeu Reproduzir ou perdeu passo (${JSON.stringify(jumpStopState)}, depois=${afterWaitLabel})`);
+    } else {
+      ok('salto [data-sweep-jump="6"] interrompeu Reproduzir e fixou Passo 6 / 12');
+    }
+    for (const jStep of ['0', '7', '8', '9', '10']) {
+      const jOk = await cdp.eval(`(() => {
+        const b = document.querySelector('[data-sweep-jump="${jStep}"]');
+        if (!b) return null;
+        b.click();
+        return document.querySelector('[data-testid="sweep-step-label"]').textContent.trim();
+      })()`);
+      if (jOk !== `Passo ${jStep} / 12`) {
+        fail(`atalho [data-sweep-jump="${jStep}"] falhou: ${jOk}`);
+      }
+    }
+
+    await cdp.eval(`document.querySelector('[data-sweep-jump="0"]')?.click()`);
     await rafs();
     for (let step = 0; step < 12; step++) {
       await cdp.eval(`document.querySelector('[data-testid="sweep-next"]').click()`);
@@ -420,6 +590,65 @@ async function main() {
     }
     ok('Troca entre todos os casos SeqA..SeqD verificada');
 
+    // 2.3b Extensões do Estágio 4 (#ext-mascara e #ext-mr-epsilon)
+    const extMaskTest = await cdp.eval(`(() => {
+      const tabMask = document.querySelector('[data-toggle-group="stage4-ext"] [data-state="mascara"]');
+      const alpha = document.querySelector('[data-ext-alphabet]');
+      const mask = document.querySelector('[data-ext-mask]');
+      const prof = document.querySelector('[data-ext-profile]');
+      if (!tabMask || !alpha || !mask || !prof) return { missing: true };
+      tabMask.click();
+      const before = document.querySelector('[data-testid="ext-mask-dims"]')?.textContent || '';
+      alpha.value = 'dna';
+      alpha.dispatchEvent(new Event('change', { bubbles: true }));
+      mask.value = '1110111';
+      mask.dispatchEvent(new Event('change', { bubbles: true }));
+      prof.value = 'eukaryotic';
+      prof.dispatchEvent(new Event('change', { bubbles: true }));
+      return {
+        before,
+        dims: document.querySelector('[data-testid="ext-mask-dims"]')?.textContent || '',
+        k: document.querySelector('[data-testid="ext-mask-k"]')?.textContent || '',
+        u: document.querySelector('[data-testid="ext-mask-u"]')?.textContent || '',
+        ram: document.querySelector('[data-testid="ext-mask-ram"]')?.textContent || '',
+        windows: document.querySelector('[data-testid="ext-mask-windows"]')?.textContent || '',
+        ratio: document.querySelector('[data-testid="ext-mask-ratio"]')?.textContent || '',
+        occ: document.querySelector('[data-testid="ext-mask-occupancy"]')?.textContent || '',
+        alert: document.querySelector('[data-testid="ext-mask-alert"]')?.textContent || ''
+      };
+    })()`);
+    await rafs();
+    if (extMaskTest.missing || !extMaskTest.dims || extMaskTest.before === extMaskTest.dims || !extMaskTest.alert) {
+      fail(`calculadora #ext-mascara falhou (${JSON.stringify(extMaskTest)})`);
+    } else {
+      ok(`calculadora #ext-mascara atualizou: dims=${extMaskTest.dims}, occ=${extMaskTest.occ}`);
+    }
+
+    const extMrTest = await cdp.eval(`(() => {
+      const tabMr = document.querySelector('[data-toggle-group="stage4-ext"] [data-state="mr-epsilon"]');
+      const eps = document.querySelector('[data-ext-eps]');
+      const tree = document.querySelector('[data-testid="sweep-tree-svg"]');
+      if (!tabMr || !eps || !tree) return { missing: true };
+      tabMr.click();
+      const treeBefore = tree.innerHTML;
+      const distBefore = document.querySelector('[data-testid="ext-mr-dist-table"]')?.textContent || '';
+      eps.value = '0.5';
+      eps.dispatchEvent(new Event('input', { bubbles: true }));
+      return {
+        val: document.querySelector('[data-testid="ext-mr-eps-val"]')?.textContent || '',
+        distAfter: document.querySelector('[data-testid="ext-mr-dist-table"]')?.textContent || '',
+        distBefore,
+        upgma: document.querySelector('[data-testid="ext-mr-upgma-list"]')?.textContent || '',
+        treeSame: tree.innerHTML === treeBefore
+      };
+    })()`);
+    await rafs();
+    if (extMrTest.missing || extMrTest.distBefore === extMrTest.distAfter || !extMrTest.treeSame || !extMrTest.upgma) {
+      fail(`laboratório #ext-mr-epsilon falhou (${JSON.stringify({ ...extMrTest, distAfter: '...', distBefore: '...' })})`);
+    } else {
+      ok(`laboratório #ext-mr-epsilon atualizado (ε=${extMrTest.val}) sem mutar sweep-tree-svg`);
+    }
+
     // 2.4 Cópia de código em file:// e Scrollspy até #quadro-llm
     await cdp.eval(`(() => {
       const btn = document.querySelector('[data-copy-target="py-block-1"]');
@@ -434,7 +663,7 @@ async function main() {
       ok(`botão de cópia em file:// respondeu: "${copyStatus.trim()}"`);
     }
 
-    await cdp.eval(`window.scrollTo(0, document.documentElement.scrollHeight)`);
+    await cdp.eval(`window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })`);
     await new Promise((r) => setTimeout(r, 120));
     await rafs();
     const llmNavState = await cdp.eval(`(() => {

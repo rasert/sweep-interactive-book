@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SWeeP Interactive Book: Da Intuição Matemática ao Código Python (UFPR)</title>
   <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="vendor/katex/katex.min.css">
   <link rel="stylesheet" href="css/styles.css">
+  <script defer src="vendor/katex/katex.min.js"></script>
   <script defer src="js/jl-lab-engine.js"></script>
   <script defer src="js/sweep-engine.js"></script>
   <script defer src="js/book-ui.js"></script>
@@ -24,9 +26,9 @@
         das sequências de proteínas em arquivos <code>multiFASTA</code> até projeções em alta dimensão, código Python idiomático e a fronteira com LLMs.
       </p>
       <div class="meta-pills">
-        <span class="meta-pill">100% Offline (<code>file://</code>)</span>
-        <span class="meta-pill">Metade 1: 13 Conceitos em 4 Atos + 2 Labs</span>
-        <span class="meta-pill">Metade 2: Python (NumPy/SciPy) + Fronteira LLM</span>
+        <span class="meta-pill">100% Offline (<code>file://</code>) ou GitHub Pages</span>
+        <span class="meta-pill">5 Estágios · Eq. 1–9 + 2 Labs</span>
+        <span class="meta-pill">Estágio 5: Python (NumPy/SciPy) + Fronteira LLM</span>
         <span class="meta-pill">Base: De Pierri et al., Scientific Reports 10:91</span>
       </div>
     </div>
@@ -36,24 +38,24 @@
     <nav class="chapter-nav" aria-label="Sumário do livro">
       <div class="nav-heading">Sumário Progressivo</div>
 
-      <div class="nav-group-title">Ato I · O Problema Biológico</div>
+      <div class="nav-group-title">Estágio 1 · O Problema Biológico</div>
       <ul>
         <li><a href="#d01">1. Arquivo multiFASTA</a></li>
         <li><a href="#d02">2. Alinhar dataset</a></li>
-        <li><a href="#d03">3. Heurísticas de alinhamento</a></li>
         <li><a href="#d04">4. Low sequence identity</a></li>
-        <li><a href="#d05">5. Replacement arrays</a></li>
         <li><a href="#d06">6. Alignment vs. alignment-free</a></li>
       </ul>
 
-      <div class="nav-group-title">Ato II · Palavras &amp; Aritmética</div>
+      <div class="nav-group-title">Estágio 2 · Palavras &amp; Aritmética</div>
       <ul>
+        <li><a href="#nivelamento-aritmetico">Nivelamento: Aritmética</a></li>
         <li><a href="#d07">7. k-mers, 11011 e base 20</a></li>
         <li><a href="#d08">8. Fatoração única (M_r vs M_b)</a></li>
       </ul>
 
-      <div class="nav-group-title">Ato III · Geometria 160kD → v</div>
+      <div class="nav-group-title">Estágio 3 · Geometria 160kD → v</div>
       <ul>
+        <li><a href="#nivelamento-geometrico">Nivelamento: Geometria</a></li>
         <li><a href="#d09">9. Vetores ortogonais</a></li>
         <li><a href="#d10">10. Base quase-ortonormal (R_s)</a></li>
         <li><a href="#d11">11. Decomposição SVD</a></li>
@@ -61,33 +63,33 @@
         <li><a href="#lab-jl">Lab JL: Alta Dimensão</a></li>
       </ul>
 
-      <div class="nav-group-title">Ato IV · SWeeP em Ação</div>
+      <div class="nav-group-title">Estágio 4 · SWeeP em Ação</div>
       <ul>
-        <li><a href="#sim-sweep">Simulador SWeeP (StatQuest)</a></li>
         <li><a href="#d13">13. Árvore filogenética (UPGMA)</a></li>
+        <li><a href="#sim-sweep">Simulador SWeeP (StatQuest)</a></li>
       </ul>
 
-      <div class="nav-group-title">Metade 2 · Código &amp; Fronteira</div>
+      <div class="nav-group-title">Estágio 5 · Prática, Código &amp; Fronteira</div>
       <ul>
+        <li><a href="#guia-pratico">Guia Prático (máscara e v)</a></li>
+        <li><a href="#diagnostico-falhas">Diagnóstico de Falhas</a></li>
         <li><a href="#metade-2-python">Python (NumPy &amp; SciPy)</a></li>
         <li><a href="#quadro-llm">SWeeP vs. Embeddings de LLMs</a></li>
       </ul>
     </nav>
 
     <main>
-      <!-- =================================================================== -->
-      <!-- METADE 1 · ATO I                                                    -->
-      <!-- =================================================================== -->
-      <div class="act-banner">
-        <span class="act-kicker">Metade 1 · Ato I</span>
-        <h2>Por que comparar proteomas inteiros trava os métodos clássicos?</h2>
-        <p>Antes de ver matrizes e vetores aleatórios, precisamos entender o gargalo biológico e computacional que levou os pesquisadores da UFPR a inventarem o SWeeP.</p>
-      </div>
+      <section class="stage-section" id="stage-1" aria-labelledby="stage-1-title">
+        <header class="stage-banner stage-1">
+          <span class="act-kicker">Estágio 1 de 5 · O Problema Biológico</span>
+          <h2 id="stage-1-title">Por que comparar proteomas inteiros trava os métodos clássicos?</h2>
+          <p>Antes de ver matrizes e vetores aleatórios, precisamos entender o gargalo biológico e computacional que levou os pesquisadores da UFPR a inventarem o SWeeP.</p>
+        </header>
 
       <!-- #d01 -->
       <section id="d01" class="chapter-card" tabindex="-1">
         <span class="chapter-badge">Conceito #01 · Entrada de Dados</span>
-        <h2>O que é um arquivo <code>multiFASTA</code>?</h2>
+        <h3>O que é um arquivo <code>multiFASTA</code>?</h3>
         <p>
           Imagine que cada bactéria ou ser vivo é uma biblioteca de receitas químicas. Cada "receita" é uma <strong>proteína</strong>, escrita com um alfabeto de 20 letras — os 20 aminoácidos canônicos (<code>A, R, N, D, ...</code>). Quando juntamos todas as proteínas de um organismo dentro de um único arquivo de texto simples, nasce um arquivo <strong>multiFASTA</strong> (a representação de um <em>proteoma</em>).
         </p>
@@ -147,15 +149,15 @@
         </div>
 
         <div class="callout alert">
-          <span class="callout-title">Alerta do Artigo #4 · Fronteiras de concatenação e letras não-canônicas</span>
-          O SWeeP concatena todas as proteínas de um organismo em um único vetor final, <strong>mas com uma trava rígida</strong> (p. 2 do artigo): janelas deslizantes de leitura <strong>não podem atravessar a fronteira</strong> entre uma proteína e outra (senão criariam palavras quiméricas irreais como <code>VGRFP</code> entre <code>pep1</code> e <code>pep2</code>). Além disso, qualquer janela que contenha caracteres ambíguos ou especiais (<code>X</code>, <code>B</code>, <code>Z</code>, <code>*</code>) deve ser descartada — <strong>inclusive quando o símbolo inválido cai exatamente na posição central ignorada da máscara</strong>!
+          <span class="callout-title">Alerta do Artigo #1 · Fronteiras de concatenação e letras não-canônicas</span>
+          O SWeeP concatena todas as proteínas de um organismo em um único vetor final, <strong>mas com uma trava rígida</strong> (p. 2 do artigo): janelas deslizantes de leitura <strong>não podem atravessar a fronteira</strong> entre uma proteína e outra (senão criariam palavras quiméricas irreais como <code>VGRFP</code> entre <code>pep1</code> e <code>pep2</code>). Além disso, qualquer janela que contenha caracteres ambíguos ou especiais (<code>X</code>, <code>B</code>, <code>Z</code>, <code>*</code>) deve ser descartada — <strong>inclusive quando o símbolo inválido cai exatamente na posição central ignorada da máscara</strong>! Isso vale também para <code>U</code> (selenocisteína) e <code>O</code> (pirrolisina), que não pertencem aos 20 canônicos; o bit <code>0</code> (lacuna) não escapa da regra. A janela é <strong>descartada por inteiro</strong>: não se apaga o símbolo para fundir os resíduos vizinhos.
         </div>
       </section>
 
       <!-- #d02 -->
       <section id="d02" class="chapter-card" tabindex="-1">
         <span class="chapter-badge">Conceito #02 · Comparação Clássica</span>
-        <h2>O que significa <code>alinhar um dataset</code>?</h2>
+        <h3>O que significa <code>alinhar um dataset</code>?</h3>
         <p>
           Antes do SWeeP, o jeito padrão de saber se duas proteínas (ou dois organismos) são parentes era o <strong>alinhamento de sequências</strong>. Alinhar significa colocar duas fitas de letras uma embaixo da outra e deslizar uma em relação à outra — inserindo traços (<code>-</code>, chamados de <em>gaps</em>) — até que o maior número possível de letras iguais ou parecidas fique na mesma coluna.
         </p>
@@ -196,12 +198,9 @@
           </div>
           <figcaption>Comparar todo mundo contra todo mundo via alinhamento posicional escala quadraticamente e exige enorme esforço de CPU.</figcaption>
         </figure>
-      </section>
 
-      <!-- #d03 -->
-      <section id="d03" class="chapter-card" tabindex="-1">
         <span class="chapter-badge">Conceito #03 · Atalhos Tradicionais</span>
-        <h2>O que são <code>alignment-based heuristics</code>?</h2>
+        <h4 id="d03">O que são <code>alignment-based heuristics</code>?</h4>
         <p>
           Como o alinhamento matemático exato (algoritmos de Needleman-Wunsch ou Smith-Waterman) é caro demais para bancos gigantes, os cientistas criaram <strong>heurísticas baseadas em alinhamento</strong> — ferramentas como <strong>BLAST</strong>, <strong>Clustal</strong> e <strong>MUSCLE</strong>. Uma <em>heurística</em> é um atalho inteligente que troca a garantia absoluta da solução ótima por velocidade prática: por exemplo, o BLAST procura primeiro pequenas "sementes" idênticas entre duas proteínas e só estende o alinhamento ao redor dessas âncoras.
         </p>
@@ -218,7 +217,7 @@
       <!-- #d04 -->
       <section id="d04" class="chapter-card" tabindex="-1">
         <span class="chapter-badge">Conceito #04 · Zona Crepuscular</span>
-        <h2>O que é <code>low sequence identity</code>?</h2>
+        <h3>O que é <code>low sequence identity</code>?</h3>
         <p>
           <strong>Identidade sequencial</strong> é simplesmente a porcentagem de letras exatamente iguais quando alinhamos duas proteínas. Duas enzimas de espécies próximas podem ter 85% de letras idênticas. Porém, após milhões de anos acumulando mutações pontuais, inserções e deleções, duas proteínas que ainda têm a <em>mesma função e o mesmo formato 3D</em> podem cair abaixo de <strong>20%–30% de identidade</strong> — a famosa <em>twilight zone</em> (zona crepuscular) da bioinformática.
         </p>
@@ -249,12 +248,9 @@
           </div>
           <figcaption>Quando a identidade cai para a zona crepuscular, exigir longos blocos idênticos falha; ignorar posições centrais ajuda a resgatar o sinal evolutivo.</figcaption>
         </figure>
-      </section>
 
-      <!-- #d05 -->
-      <section id="d05" class="chapter-card" tabindex="-1">
         <span class="chapter-badge">Conceito #05 · Matrizes de Pontuação</span>
-        <h2>O que são <code>replacement arrays</code>?</h2>
+        <h4 id="d05">O que são <code>replacement arrays</code>?</h4>
         <p>
           Na página 1 do artigo do SWeeP (referência 5), os autores usam a expressão <em>replacement arrays</em> para se referir às <strong>matrizes de substituição de aminoácidos</strong> — como as célebres famílias <strong>BLOSUM</strong> (ex.: BLOSUM62) e <strong>PAM</strong>.
         </p>
@@ -266,7 +262,7 @@
       <!-- #d06 -->
       <section id="d06" class="chapter-card" tabindex="-1">
         <span class="chapter-badge">Conceito #06 · A Virada de Paradigma</span>
-        <h2><code>Alignment</code> vs. <code>Alignment-Free</code> (Invariância à Sintenia)</h2>
+        <h3><code>Alignment</code> vs. <code>Alignment-Free</code> (Invariância à Sintenia)</h3>
         <p>
           Se alinhar letra por letra é lento e frágil diante de mutações ou rearranjos, qual é a alternativa? Os métodos <strong>alignment-free</strong> (livres de alinhamento)! Em vez de tentar encaixar duas sequências coluna por coluna, um método <em>alignment-free</em> extrai uma <strong>assinatura numérica fixa</strong> (um vetor) representando quais pequenos padrões moleculares aparecem naquele organismo.
         </p>
@@ -293,26 +289,135 @@
           </div>
           <figcaption>Um vetor baseado em presença de padrões é naturalmente invariante à ordem das proteínas listadas no multiFASTA.</figcaption>
         </figure>
+
+        <div class="callout intuition">
+          <span class="callout-title">Palavras espaçadas: o que o vetor realmente registra</span>
+          Em vez de janelas contíguas, o SWeeP lê <strong>palavras espaçadas</strong> definidas por uma <strong>máscara binária</strong>: cada <code>'1'</code> significa "leia este resíduo" e cada <code>'0'</code> significa "lacuna: ignore este resíduo". Como o vetor guarda apenas <em>quais</em> janelas aparecem (e não em que posição do arquivo), reordenar as proteínas não altera o resultado — é isso que torna o método invariante à sintenia. No Estágio 2 você verá a máscara <code>11011</code> em detalhe.
+        </div>
       </section>
 
-      <!-- =================================================================== -->
-      <!-- METADE 1 · ATO II                                                   -->
-      <!-- =================================================================== -->
-      <div class="act-banner act-2">
-        <span class="act-kicker">Metade 1 · Ato II</span>
-        <h2>Como transformar letras de proteínas em coordenadas matemáticas?</h2>
-        <p>Agora saímos da biologia e damos os dois primeiros passos matemáticos do SWeeP: fatiar sequências com janelas espaçadas e codificar pares em base 20.</p>
-      </div>
+        <div class="callout intuition">
+          <span class="callout-title">Ponte para o Estágio 2</span>
+          Você já sabe <em>por que</em> o SWeeP existe: alinhar proteomas inteiros é caro e frágil. A pergunta agora é prática: como transformar uma janela de letras em um número? Antes, um breve nivelamento aritmético prepara as ferramentas.
+        </div>
+      </section>
+
+      <section class="stage-section" id="stage-2" aria-labelledby="stage-2-title">
+        <header class="stage-banner stage-2">
+          <span class="act-kicker">Estágio 2 de 5 · Palavras &amp; Aritmética</span>
+          <h2 id="stage-2-title">Como transformar letras de proteínas em coordenadas matemáticas?</h2>
+          <p>Agora saímos da biologia e damos os dois primeiros passos matemáticos do SWeeP: fatiar sequências com janelas espaçadas e codificar pares em base 20. Um nivelamento aritmético vem primeiro, para que nenhuma fórmula pareça mágica.</p>
+        </header>
+
+      <!-- #nivelamento-aritmetico -->
+      <section id="nivelamento-aritmetico" class="chapter-card" tabindex="-1">
+        <span class="chapter-badge amber">Nivelamento Matemático · Aritmética e Computação</span>
+        <h3>Nivelamento: as ferramentas aritméticas que você vai precisar</h3>
+        <p>
+          Este capítulo reúne <strong>primitivas genéricas</strong>, independentes do SWeeP, usadas nas Equações 1–8. Se alguma já é familiar, passe adiante; se não, cada item traz um exemplo numérico curto para você conferir à mão.
+        </p>
+
+        <div class="math-card">
+          <span class="eq-label">1 · Somatório e produtório</span>
+          <p>
+            O somatório <span data-tex="\sum_{i=1}^{n} a_i">∑ a_i (i de 1 a n)</span> soma os termos <em>a</em><sub>1</sub> + <em>a</em><sub>2</sub> + … + <em>a</em><sub>n</sub>; o produtório <span data-tex="\prod_{i=1}^{n} a_i">∏ a_i (i de 1 a n)</span> multiplica os mesmos termos. Por convenção, a soma vazia vale <code>0</code> e o produto vazio vale <code>1</code>.
+            Exemplo: <span data-tex="\sum_{j=1}^{3} 2^{\,j-1} = 1 + 2 + 4 = 7">soma para j de 1 a 3 de 2^(j−1) = 1 + 2 + 4 = 7</span> e <span data-tex="\prod_{m=1}^{3} p_m = 2 \cdot 3 \cdot 5 = 30">produto para m de 1 a 3 de p_m = 2 · 3 · 5 = 30</span>, tomando <em>p</em><sub>1</sub>, <em>p</em><sub>2</sub>, <em>p</em><sub>3</sub> como os três primeiros primos.
+          </p>
+        </div>
+
+        <div class="math-card">
+          <span class="eq-label">2 · Conjuntos, cardinalidade e diferença simétrica</span>
+          <p>
+            Um <strong>conjunto</strong> reúne elementos sem repetição nem ordem; <code>x ∈ A</code> lê-se "x pertence a A"; <code>|A|</code> é a <strong>cardinalidade</strong> (quantos elementos); <code>∅</code> é o conjunto vazio. A <strong>diferença simétrica</strong> <code>A △ B</code> contém os elementos que estão em exatamente um dos dois conjuntos.
+            Exemplo: <code>A = {1, 2, 3}</code> e <code>B = {2, 3, 4}</code> dão <code>A △ B = {1, 4}</code>, logo <code>|A △ B| = 2</code>.
+          </p>
+        </div>
+
+        <div class="math-card">
+          <span class="eq-label">3 · Notação O(·) (ordem de crescimento do custo)</span>
+          <p>
+            <code>O(·)</code> descreve como o custo de um algoritmo cresce com o tamanho <em>L</em> da entrada, ignorando constantes: <code>O(1)</code> é custo constante, <code>O(L)</code> cresce linearmente (dobrar a entrada dobra o custo) e <code>O(L²)</code> cresce quadraticamente (dobrar a entrada quadruplica o custo).
+          </p>
+        </div>
+
+        <div class="math-card">
+          <span class="eq-label">4 · Base posicional e ordem <em>little-endian</em></span>
+          <p>
+            Em base <em>b</em>, cada posição vale uma potência de <em>b</em>: em base 10, <code>213 = 2·10² + 1·10¹ + 3·10⁰</code>. Em ordem <strong><em>little-endian</em></strong>, o primeiro dígito é o menos significativo (multiplica <code>b⁰ = 1</code>). Exemplo em base 5 com os dígitos <code>(2, 3)</code> nessa ordem: <code>2·5⁰ + 3·5¹ = 2 + 15 = 17</code>.
+          </p>
+        </div>
+
+        <div class="math-card">
+          <span class="eq-label">5 · Divisão inteira e resto</span>
+          <p>
+            <span data-tex="\lfloor a / b \rfloor">⌊a / b⌋</span> é o quociente inteiro e <span data-tex="a \bmod b">a mod b</span> é o resto, de modo que <code>a = b · ⌊a/b⌋ + (a mod b)</code>. Exemplo: <code>67 = 20 · 3 + 7</code>, portanto <code>⌊67/20⌋ = 3</code> e <code>67 mod 20 = 7</code>. Repetir "resto, depois quociente" extrai os dígitos de um número em qualquer base, do menos para o mais significativo.
+          </p>
+        </div>
+
+        <div class="math-card">
+          <span class="eq-label">6 · Grade 2D: coluna-primeiro vs. linha-primeiro</span>
+          <p>
+            Para guardar uma grade <em>n</em> × <em>n</em> em uma lista simples, numeramos as células de <code>0</code> a <code>n² − 1</code>. Com a célula na linha <em>x</em> e coluna <em>y</em> (ambas de <code>0</code> a <code>n − 1</code>), a ordem <strong>coluna-primeiro</strong> (<em>column-major</em>, <code>order='F'</code> no NumPy) percorre uma coluna inteira antes de passar à seguinte: <code>índice = y·n + x</code>. A ordem <strong>linha-primeiro</strong> (<em>row-major</em>, padrão da linguagem C) usa <code>índice = x·n + y</code>.
+            Exemplo com <code>n = 3</code>, <code>x = 2</code> e <code>y = 1</code>: coluna-primeiro dá <code>1·3 + 2 = 5</code> e linha-primeiro dá <code>2·3 + 1 = 7</code>. Misturar as duas convenções troca células de lugar silenciosamente.
+          </p>
+        </div>
+
+        <div class="math-card">
+          <span class="eq-label">7 · Números primos e fatoração única</span>
+          <p>
+            Um <strong>primo</strong> é um inteiro maior que 1 divisível apenas por 1 e por ele mesmo: <code>2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, …</code>. Pelo Teorema Fundamental da Aritmética, todo inteiro maior que 1 é, de uma única maneira (ignorando a ordem dos fatores), um produto de primos: <code>60 = 2² × 3 × 5</code>.
+          </p>
+        </div>
+
+        <div class="math-card">
+          <span class="eq-label">8 · Expoentes fracionários, <em>x</em>⁰ = 1 e média geométrica</span>
+          <p>
+            Para <em>x</em> ≠ 0, <code>x⁰ = 1</code>. Um expoente fracionário é uma raiz: <code>16^(1/2) = 4</code> e <code>8^(1/3) = 2</code>. Vale <code>x^(a+b) = x^a · x^b</code>. A <strong>média geométrica</strong> de <em>n</em> números positivos é a raiz <em>n</em>-ésima do produto deles: <span data-tex="\left(\prod_{m=1}^{n} x_m\right)^{1/n}">(produto dos x_m)^(1/n)</span>.
+          </p>
+        </div>
+
+        <div class="math-card">
+          <span class="eq-label">9 · Limite, <em>e</em>, ln e exp</span>
+          <p>
+            O número de Euler <code>e ≈ 2,71828</code> aparece no limite <span data-tex="\lim_{u \to \infty} \left(1 - \tfrac{1}{u}\right)^{u} = e^{-1}">limite, quando u tende ao infinito, de (1 − 1/u)^u = e^(−1)</span>. Por isso, para <em>u</em> grande, <code>(1 − 1/u)^n ≈ e^(−n/u)</code>. A função <code>exp(x) = eˣ</code> e o <strong>logaritmo natural</strong> <code>ln</code> são inversas uma da outra, e <code>ln(a·b) = ln a + ln b</code>: um produto de muitos fatores pode ser calculado como <code>exp(soma dos ln)</code>, evitando números gigantes.
+          </p>
+        </div>
+
+        <div class="math-card">
+          <span class="eq-label">10 · <code>Float64</code> (IEEE-754) e o limite de 53 bits</span>
+          <p>
+            Um número <code>Float64</code> ocupa <strong>8 bytes</strong> (64 bits) e guarda a mantissa com <strong>53 bits</strong> de precisão. Consequências: o maior valor representável é cerca de <code>1,8 × 10³⁰⁸</code>, e inteiros só são representados <em>exatamente</em> até <code>2⁵³ = 9.007.199.254.740.992</code>; acima disso, inteiros vizinhos podem colapsar no mesmo valor. Os tamanhos de memória deste livro usam unidades binárias IEC (<code>1 MiB = 1024² bytes</code>, <code>1 GiB = 1024³ bytes</code>).
+          </p>
+        </div>
+      </section>
 
       <!-- #d07 -->
       <section id="d07" class="chapter-card" tabindex="-1">
         <span class="chapter-badge">Conceito #07 · Janelas Deslizantes &amp; Base Vigesimal</span>
-        <h2>O que são <code>k-mers</code>, <em>spaced words</em> (<code>11011</code>) e a função <code>f</code>?</h2>
+        <h3>O que são <code>k-mers</code>, <em>spaced words</em> (<code>11011</code>) e a função <code>f</code>?</h3>
         <p>
           Um <strong>k-mer</strong> é simplesmente uma fatia (subpalavra) de <em>k</em> letras seguidas obtida deslizando uma "janelinha" de 1 em 1 letra ao longo da proteína. Se uma sequência tem 7 letras (<code>MLAKVGR</code>), deslizando uma janela de tamanho <em>k</em> = 5 obtemos três pedaços: <code>MLAKV</code>, <code>LAKVG</code> e <code>AKVGR</code>.
         </p>
         <p>
           O truque inteligente do SWeeP é trocar a máscara sólida <code>11111</code> por uma <strong>máscara espaçada</strong> (<em>spaced word</em>): a máscara <strong><code>11011</code></strong> (dois bits ligados à esquerda, um <strong><code>0</code> no meio</strong> e dois bits ligados à direita). O <code>1</code> significa "leia este aminoácido"; o <code>0</code> significa "ignore o aminoácido do meio". Se uma mutação atingir exatamente aquela letra do meio (como em <code>ML<strong>A</strong>KV</code> → <code>ML<strong>E</strong>KV</code>), o bloco da esquerda (<code>s_p = ML</code>) e o bloco da direita (<code>s_q = KV</code>) continuam <strong>100% idênticos</strong>!
+        </p>
+
+        <h4 id="eq-1">Equação 1 · A proteína como sequência no alfabeto canônico</h4>
+        <div class="math-card">
+          <span class="eq-label">Eq. 1</span>
+          <div data-tex-block="P_\ell = (S_1, S_2, \dots, S_{L_\ell}), \qquad S_i \in \Sigma_{\text{alf}}, \quad \lvert \Sigma_{\text{alf}} \rvert = 20">P_l = (S_1, S_2, ..., S_(L_l)), com cada S_i no alfabeto Sigma_alf de 20 aminoácidos</div>
+        </div>
+        <p>
+          Cada proteína <em>ℓ</em> do proteoma tem comprimento <em>L<sub>ℓ</sub></em>, com posições 1-based (<code>i ∈ [1, L<sub>ℓ</sub>]</code>) e resíduos no alfabeto canônico <code>Σ<sub>alf</sub></code> (20 aminoácidos; para DNA/RNA, 4 nucleotídeos). Atenção à notação: <code>Σ<sub>alf</sub></code> é o <em>conjunto</em> de símbolos, distinto de <code>Σ<sub>SVD</sub></code> (matriz diagonal de valores singulares, Estágio 3) e do operador de soma <code>∑</code>. O total de resíduos do proteoma é <code>n = ∑<sub>ℓ</sub> L<sub>ℓ</sub></code>.
+        </p>
+
+        <h4 id="eq-2">Equação 2 · Subpalavras e a tabela fixa V<sub>MAP</sub></h4>
+        <div class="math-card">
+          <span class="eq-label">Eq. 2</span>
+          <div data-tex-block="s = (c_j)_{j=1}^{r}, \quad r \ge 1, \quad c_j \in \Sigma_{\text{alf}}; \qquad V : \Sigma_{\text{alf}} \to \{1, \dots, 20\}, \quad V_{\text{MAP}} = \texttt{ARNDCQEGHILKMFPSTWYV}">s = (c_j) para j de 1 a r, r ≥ 1; V leva cada aminoácido a um inteiro de 1 a 20 segundo V_MAP = ARNDCQEGHILKMFPSTWYV</div>
+        </div>
+        <p>
+          Uma <strong>subpalavra</strong> <em>s</em> é um trecho de <em>r</em> resíduos. A tabela <code>V<sub>MAP</sub></code> atribui a cada aminoácido um código 1-based pela posição na string <code>ARNDCQEGHILKMFPSTWYV</code> (<code>V(A) = 1</code>, <code>V(L) = 11</code>, <code>V(K) = 12</code>, <code>V(M) = 13</code>, <code>V(V) = 20</code>). Veja o Alerta #2 abaixo sobre a ordem dessa tabela.
         </p>
 
         <figure class="figure-card">
@@ -371,22 +476,33 @@
           Como transformar 2 letras (como <code>"ML"</code>) em um número de <code>1</code> a <code>400</code>? Usando um relógio de <strong>base 20</strong> (base vigesimal), exatamente como contamos minutos ou decimais, só que multiplicando potências de 20 em ordem <em>little-endian</em> (a primeira letra multiplica <code>20⁰ = 1</code> e a segunda multiplica <code>20¹ = 20</code>):
         </p>
 
+        <h4 id="eq-3">Equação 3 · Codificação vigesimal (<em>little-endian</em>)</h4>
         <div class="math-card">
-          <div class="math-eq">
-            <span class="math-var">f</span>(<span class="math-var">s<sub>r</sub></span>) = 1 +
-            <span class="math-sum">
-              <span class="upper">r</span>
-              <span class="sym">∑</span>
-              <span class="lower">j = 1</span>
-            </span>
-            (<span class="math-var">V</span>(<span class="math-var">s<sub>j</sub></span>) − 1) · 20<sup>j − 1</sup>
-            &nbsp;&nbsp;&nbsp;⟹&nbsp;&nbsp;&nbsp;
-            <span class="math-var">f</span>(ML) = 1 + (13 − 1)·20⁰ + (11 − 1)·20¹ = 1 + 12 + 200 = <strong>213</strong>
-          </div>
+          <span class="eq-label">Eq. 3</span>
+          <div data-tex-block="N_{\text{cod}} = f(s) = 1 + \sum_{j=1}^{r} \bigl(V(c_j) - 1\bigr)\,\lvert \Sigma_{\text{alf}} \rvert^{\,j-1}">N_cod = f(s) = 1 + soma, para j de 1 a r, de (V(c_j) − 1) · |Sigma_alf|^(j−1)</div>
+          <div data-tex-block="f(\text{ML}) = 1 + (13-1)\cdot 20^{0} + (11-1)\cdot 20^{1} = 1 + 12 + 200 = \mathbf{213}">f(ML) = 1 + (13 − 1)·20^0 + (11 − 1)·20^1 = 1 + 12 + 200 = 213</div>
         </div>
 
+        <h4 id="eq-4">Equação 4 · A inversa f<sup>−1</sup> por divisões e módulos</h4>
+        <div class="math-card">
+          <span class="eq-label">Eq. 4</span>
+          <div data-tex-block="c_j = V^{-1}\!\left( 1 + \left\lfloor \frac{N_{\text{cod}} - 1}{\lvert \Sigma_{\text{alf}} \rvert^{\,j-1}} \right\rfloor \bmod \lvert \Sigma_{\text{alf}} \rvert \right), \qquad j = 1, \dots, r">c_j = V^(-1)( 1 + (piso de (N_cod − 1) / |Sigma_alf|^(j−1)) mod |Sigma_alf| ), para j = 1..r</div>
+        </div>
+        <p>
+          Para recuperar as letras a partir do código, repete-se o ciclo "resto, depois quociente" do Nivelamento Aritmético. Exemplo com <code>N<sub>cod</sub> = 213</code> e <code>r = 2</code>: <code>212 mod 20 = 12</code> → <code>V⁻¹(13) = M</code>; <code>⌊212/20⌋ = 10</code> e <code>10 mod 20 = 10</code> → <code>V⁻¹(11) = L</code>. Logo, <code>f⁻¹(213, 2) = "ML"</code>, e o simulador usa exatamente essa decodificação ao clicar em uma célula do mapa esparso.
+        </p>
+
+        <h4 id="eq-5">Equação 5 · A janela espaçada <em>Z<sub>i</sub></em> = (X, Y)</h4>
+        <div class="math-card">
+          <span class="eq-label">Eq. 5</span>
+          <div data-tex-block="Z_i = (X, Y) = \bigl( f(s_p),\, f(s_q) \bigr), \quad k = \alpha + \gamma + \beta, \quad u = \lvert \Sigma_{\text{alf}} \rvert^{\,\alpha + \beta}">Z_i = (X, Y) = (f(s_p), f(s_q)), com k = alfa + gama + beta e u = |Sigma_alf|^(alfa + beta)</div>
+        </div>
+        <p>
+          Uma janela de <em>k</em> resíduos é dividida em um bloco esquerdo <em>s<sub>p</sub></em> (<em>α</em> letras), uma lacuna de <em>γ</em> letras ignoradas (<em>gap</em>) e um bloco direito <em>s<sub>q</sub></em> (<em>β</em> letras). Na máscara <code>11011</code>, <em>α</em> = 2, <em>γ</em> = 1, <em>β</em> = 2 e <em>k</em> = 5, o que gera <code>u = 20⁴ = 160.000</code> células (a grade 400 × 400 da figura). Uma proteína com <code>L<sub>ℓ</sub> &lt; k</code> gera <strong>zero janelas</strong>; caso contrário, gera <code>L<sub>ℓ</sub> − k + 1</code> janelas, das quais são descartadas as que tocam símbolos não-canônicos (Alerta #1).
+        </p>
+
         <div class="callout alert">
-          <span class="callout-title">Alerta do Artigo #1 · Erro tipográfico na Equação 3 e alfabeto não-alfabético</span>
+          <span class="callout-title">Alerta do Artigo #2 · Erro tipográfico na Equação 3 e alfabeto não-alfabético</span>
           Ao ler a página 3 do artigo original, cuidado com duas pegadinhas:
           <ol class="clean-list" style="margin-top: 0.45rem; margin-bottom: 0;">
             <li><strong>Parêntese deslocado:</strong> O PDF imprime por erro tipográfico <code>V(S_q − 1)</code> em vez de <code>(V(S_q) − 1)</code>. O próprio exemplo numérico seguinte no artigo (<code>f(ML) = 213</code>) prova que o <code>− 1</code> fica <em>fora</em> da função <code>V</code>. Aqui também usamos <code>j</code> como índice interno do somatório para não colidir visualmente com o bloco direito <code>s_q</code>.</li>
@@ -398,7 +514,7 @@
       <!-- #d08 -->
       <section id="d08" class="chapter-card" tabindex="-1">
         <span class="chapter-badge">Conceito #08 · Aritmética vs. Prática</span>
-        <h2>O que é o <code>unique factorization theorem</code> (M_r vs. M_b)?</h2>
+        <h3>O que é o <code>unique factorization theorem</code> (M_r vs. M_b)?</h3>
         <p>
           O <strong>Teorema Fundamental da Aritmética</strong> (<em>unique factorization theorem</em>) afirma que todo número inteiro maior que 1 pode ser escrito de uma <strong>única maneira</strong> como multiplicação de números primos (por exemplo, <code>60 = 2² × 3¹ × 5¹</code>). Se cada posição da sequência ganhar um primo diferente (<code>P₁ = 2, P₂ = 3, P₃ = 5...</code>), um produto único permite descobrir <em>exatamente em quais posições</em> uma palavra apareceu!
         </p>
@@ -453,30 +569,131 @@
           </div>
         </div>
 
+        <h4 id="eq-6">Equação 6 · Peso geométrico <em>G</em>(X, Y) das posições primas</h4>
+        <div class="math-card">
+          <span class="eq-label">Eq. 6</span>
+          <div data-tex-block="G(X,Y) = \prod_{m \in J(X,Y)} P_m^{\,\varepsilon_{\text{primo}} / \lambda} = \exp\!\left( \frac{\varepsilon_{\text{primo}}}{\lambda} \sum_{m \in J(X,Y)} \ln P_m \right), \qquad \lambda = \lvert J(X,Y) \rvert">G(X,Y) = produto, para m em J(X,Y), de P_m^(eps_primo / lambda) = exp( (eps_primo / lambda) · soma de ln P_m ), com lambda = |J(X,Y)|</div>
+        </div>
+        <p>
+          <code>J(X, Y)</code> é o conjunto das posições globais 1-based <code>m ∈ [1, n]</code> em que a janela <em>(X, Y)</em> ocorre no proteoma (<code>n = ∑ L<sub>ℓ</sub></code>), <code>P<sub>m</sub></code> é o <em>m</em>-ésimo primo e <code>λ = |J|</code> é o número de ocorrências. É a <strong>média geométrica</strong> dos primos das posições, elevada ao expoente <code>ε<sub>primo</sub> ∈ [0, 1]</code>. A forma com <code>exp</code> e <code>ln</code> evita <em>overflow</em>.
+        </p>
+
+        <h4 id="eq-7">Equação 7 · A matriz reversível <em>M<sub>r</sub></em></h4>
+        <div class="math-card">
+          <span class="eq-label">Eq. 7</span>
+          <div data-tex-block="M_r(X,Y) = \begin{cases} G(X,Y), &amp\; J(X,Y) \neq \emptyset \\ 0, &amp\; J(X,Y) = \emptyset \end{cases}">M_r(X,Y) vale G(X,Y) se a janela (X,Y) ocorre ao menos uma vez e 0 caso contrário</div>
+        </div>
+        <p>
+          <em>M<sub>r</sub></em> é uma matriz <em>u</em>-células que guarda o peso <em>G</em> onde a janela ocorre e zero onde nunca ocorre. O subscrito <em>r</em> significa <strong>reversível</strong> (e não a correlação <code>r<sub>Pearson</sub> = 0,98</code> do Alerta #3).
+        </p>
+
+        <h4 id="eq-8">Equação 8 · Colapso em <em>M<sub>b</sub></em> e linearização coluna-primeiro em <em>W</em></h4>
+        <div class="math-card">
+          <span class="eq-label">Eq. 8</span>
+          <div data-tex-block="\varepsilon_{\text{primo}} = 0 \;\Rightarrow\; M_b(X,Y) \in \{0, 1\}; \qquad \mathrm{idx}(X,Y) = (Y-1)\,\lvert \Sigma_{\text{alf}} \rvert^{\alpha} + (X-1) \in [0,\, u-1]">com eps_primo = 0, M_b(X,Y) é 0 ou 1; o índice linear é idx(X,Y) = (Y − 1)·|Sigma_alf|^alfa + (X − 1), entre 0 e u − 1</div>
+          <div data-tex-block="W[\mathrm{idx}(X,Y)] = M_b(X,Y), \quad W \in \{0,1\}^{u}; \qquad W_r[\mathrm{idx}(X,Y)] = M_r(X,Y), \quad W_r \in \mathbb{R}_{\ge 0}^{u}">W[idx(X,Y)] = M_b(X,Y) com W em {0,1}^u; no caso ponderado, W_r[idx(X,Y)] = M_r(X,Y), com W_r real não negativo</div>
+        </div>
+        <p>
+          Com <code>ε<sub>primo</sub> = 0</code>, cada fator <code>P<sub>m</sub><sup>0</sup></code> vale 1 e <em>M<sub>r</sub></em> colapsa em <strong>M<sub>b</sub></strong>: 1 onde a janela ocorre ao menos uma vez, 0 onde nunca ocorre. A <strong>linearização coluna-primeiro</strong> (nivelamento aritmético, item 6) transforma a matriz <em>u</em>-células em um vetor <em>W</em> de <em>u</em> posições (índices 0-based). Exemplo da figura do #d07: <code>(X, Y) = (213, 392)</code> vira <code>(392 − 1)·400 + (213 − 1) = 156.612</code>. Esse vetor é <strong>esparso</strong>: no simulador, os quatro proteomas curados ativam apenas 14 das 160.000 coordenadas.
+        </p>
+
         <div class="callout alert">
           <span class="callout-title">Alerta do Artigo #3 · Conflito de <code>ε</code>, limite de 53 bits em <code>M_r</code> e o número <code>r = 0,98</code></span>
           Três esclarecimentos essenciais para não se confundir ao ler o artigo:
           <ul class="clean-list" style="margin-top: 0.45rem; margin-bottom: 0;">
             <li><strong>Dois épsilons diferentes:</strong> Nas Eq. 6–8, o artigo usa a letra grega <code>ε</code> como expoente amortecedor do produto de primos (aqui chamado de <strong>ε<sub>primo</sub></strong>). Ele <em>não</em> é a mesma constante de tolerância <strong>ε<sub>JL</sub></strong> do Lema de Johnson-Lindenstrauss!</li>
-            <li><strong>Estouro numérico e precisão de 53 bits:</strong> Multiplicar diretamente primos grandes estoura o limite de <code>Float64</code> (~<code>1,8 × 10³⁰⁸</code>). Mesmo calculando em espaço logarítmico na Metade 2, um número <code>Float64</code> tem apenas 53 bits de mantissa exata: acima de <code>2⁵³</code>, perde-se a reversibilidade aritmética exata dos primos.</li>
+            <li><strong>Estouro numérico e precisão de 53 bits:</strong> A barreira principal é a mantissa: um <code>Float64</code> tem apenas 53 bits de mantissa exata e, acima de <code>2⁵³</code>, perde-se a reversibilidade aritmética exata dos primos, mesmo calculando em espaço logarítmico no Estágio 5. Uma segunda barreira, bem mais distante, é o estouro do próprio limite de <code>Float64</code> (~<code>1,8 × 10³⁰⁸</code>) ao multiplicar primos grandes. Recuperar a multiplicidade exata das posições por fatoração única exigiria o produto inteiro <em>não normalizado</em> <code>∏ P<sub>m</sub></code> (equivalente a <code>G<sup>λ/ε<sub>primo</sub></sup></code> quando <code>ε<sub>primo</sub> &gt; 0</code>), e ele já ultrapassa <code>2⁵³ ≈ 9,007 × 10¹⁵</code> com apenas <strong>14 ocorrências</strong>: o produto dos 13 primeiros primos (<code>304.250.263.527.210</code>) ainda cabe em 53 bits, mas multiplicá-lo pelo 14º primo (<code>43</code>) o ultrapassa.</li>
             <li><strong>O verdadeiro sentido de <code>r = 0,98</code> (p. 9):</strong> A correlação <code>r = 0,98 (p &lt; 0,01)</code> relatada na página 9 mede a fidelidade entre as <strong>matrizes de distâncias obtidas dos vetores projetados <code>W_s</code> (600 dimensões) e dos vetores originais <code>W</code> (160.000 dimensões)</strong> — e <em>não</em> entre <code>M_b</code> e <code>M_r</code>.</li>
           </ul>
         </div>
       </section>
 
-      <!-- =================================================================== -->
-      <!-- METADE 1 · ATO III                                                  -->
-      <!-- =================================================================== -->
-      <div class="act-banner act-3">
-        <span class="act-kicker">Metade 1 · Ato III</span>
-        <h2>Como espremer 160.000 dimensões em 600 sem destruir as distâncias?</h2>
-        <p>Aqui construímos o coração geométrico do SWeeP: vetores ortogonais em alta dimensão, a base aleatória R_s via SVD e o Lema de Johnson-Lindenstrauss — com laboratório vivo logo abaixo.</p>
-      </div>
+
+        <div class="callout intuition">
+          <span class="callout-title">Ponte para o Estágio 3</span>
+          Cada proteoma agora é um vetor esparso <code>W</code> com 160.000 posições. Como comparar tantos vetores sem gastar memória demais? No Estágio 3 você aprende a geometria que justifica projetar <code>W</code> em apenas <code>v</code> dimensões.
+        </div>
+      </section>
+
+      <section class="stage-section" id="stage-3" aria-labelledby="stage-3-title">
+        <header class="stage-banner stage-3">
+          <span class="act-kicker">Estágio 3 de 5 · Geometria em Alta Dimensão</span>
+          <h2 id="stage-3-title">Como espremer 160.000 dimensões em 600 sem destruir as distâncias?</h2>
+          <p>Aqui construímos o coração geométrico do SWeeP: vetores ortogonais em alta dimensão, a base aleatória R_s via SVD e o Lema de Johnson-Lindenstrauss — com laboratório vivo logo abaixo.</p>
+        </header>
+
+      <!-- #nivelamento-geometrico -->
+      <section id="nivelamento-geometrico" class="chapter-card" tabindex="-1">
+        <span class="chapter-badge blue">Nivelamento Matemático · Geometria em R<sup>D</sup></span>
+        <h3>Nivelamento: vetores, distâncias e projeções em muitas dimensões</h3>
+        <p>
+          Aqui <em>D</em> é uma dimensão genérica: um vetor de <span data-tex="\mathbb{R}^{D}">R^D</span> é uma lista ordenada de <em>D</em> números reais. Todas as primitivas abaixo valem para qualquer <em>D</em>; mais adiante, <em>D</em> será instanciada como <em>u</em>.
+        </p>
+
+        <div class="math-card">
+          <span class="eq-label">1 · Norma e norma ao quadrado</span>
+          <p>
+            A <strong>norma euclidiana</strong> é o comprimento do vetor: <span data-tex="\lVert \mathbf{x} \rVert_2 = \sqrt{\textstyle\sum_{i=1}^{D} x_i^2}">norma de x = raiz da soma dos x_i ao quadrado</span>. A <strong>norma ao quadrado</strong> <span data-tex="\lVert \mathbf{x} \rVert_2^2 = \textstyle\sum_{i=1}^{D} x_i^2">é a própria soma dos quadrados</span>, sem a raiz. Exemplo: para <code>x = (3, 4)</code>, a norma ao quadrado é <code>9 + 16 = 25</code> e a norma é <code>5</code>.
+          </p>
+        </div>
+
+        <div class="math-card">
+          <span class="eq-label">2 · Distância euclidiana <em>d</em></span>
+          <p>
+            A distância entre dois vetores é a norma da diferença: <span data-tex="d(\mathbf{x}, \mathbf{y}) = \lVert \mathbf{x} - \mathbf{y} \rVert_2">d(x, y) = norma de (x − y)</span>. Exemplo: <code>d((0,0), (3,4)) = 5</code>. A letra minúscula <code>d</code> é sempre a distância; a dimensão usa a letra maiúscula <em>D</em> (ou <em>u</em>, <em>v</em>).
+          </p>
+        </div>
+
+        <div class="math-card">
+          <span class="eq-label">3 · Vetores binários e diferença simétrica</span>
+          <p>
+            Para vetores <code>x, y ∈ {0, 1}^D</code>, cada termo <code>(x_i − y_i)²</code> vale <code>1</code> quando os bits diferem e <code>0</code> quando coincidem. Se <em>A</em> e <em>B</em> são os conjuntos de posições onde <code>x</code> e <code>y</code> valem 1 (os <strong>suportes</strong>), então
+            <span data-tex="d(\mathbf{x}, \mathbf{y})^2 = \lvert A \,\triangle\, B \rvert">d(x, y) ao quadrado = |A △ B|</span>.
+            Exemplo: <code>x = (1,1,0,0,1)</code> e <code>y = (1,0,1,0,1)</code> diferem em 2 posições, logo <code>d² = 2</code> e <code>d = √2 ≈ 1,414</code>.
+          </p>
+        </div>
+
+        <div class="math-card">
+          <span class="eq-label">4 · Produto escalar, ângulo e projeção</span>
+          <p>
+            O <strong>produto escalar</strong> é <span data-tex="\mathbf{x} \cdot \mathbf{y} = \textstyle\sum_{i=1}^{D} x_i y_i = \lVert \mathbf{x} \rVert_2 \lVert \mathbf{y} \rVert_2 \cos\theta">x · y = soma dos x_i y_i = |x| |y| cos θ</span>, em que θ é o ângulo entre os vetores. Vetores com produto escalar zero são <strong>ortogonais</strong> (θ = 90°). Projetar um vetor sobre uma direção de comprimento 1 significa tomar o produto escalar com ela: o resultado é a "sombra" do vetor naquela direção.
+          </p>
+        </div>
+
+        <div class="math-card">
+          <span class="eq-label">5 · Matriz ortogonal vs. colunas ortonormais</span>
+          <p>
+            Uma matriz <em>Q</em> tem <strong>colunas ortonormais</strong> quando cada coluna tem comprimento 1 e é ortogonal a todas as outras, o que se escreve <span data-tex="Q^{T} Q = I_v">Q^T Q = I_v</span> (a matriz identidade <em>v</em> × <em>v</em>). Se <em>Q</em> é <strong>quadrada</strong> (<em>D</em> × <em>D</em>), ela é uma matriz <em>ortogonal</em> e também vale <code>Q Qᵀ = I</code>. Se <em>Q</em> é <strong>retangular</strong> (<em>D</em> × <em>v</em> com <em>v</em> &lt; <em>D</em>), apenas <code>QᵀQ = I_v</code> vale: ela mapeia <code>R^D</code> em <code>R^v</code>, mas <code>Q Qᵀ</code> não é a identidade.
+          </p>
+        </div>
+
+        <div class="math-card">
+          <span class="eq-label">6 · Desvio máximo</span>
+          <p>
+            O <strong>desvio máximo</strong> de <em>Q</em> em relação à ortonormalidade é o maior valor absoluto entre as entradas de <code>QᵀQ − I</code>: <span data-tex="\lVert Q^{T} Q - I_v \rVert_{\max} = \max_{i,j} \left| (Q^{T} Q - I_v)_{ij} \right|">desvio máximo = maior |entrada| de (Q^T Q − I)</span>. Zero significa ortonormalidade perfeita; o Lab JL mostra esse número.
+          </p>
+        </div>
+
+        <div class="math-card">
+          <span class="eq-label">7 · Distribuição normal padrão</span>
+          <p>
+            <span data-tex="\mathcal{N}(0,1)">N(0, 1)</span> é a distribuição normal com média 0 e variância 1 ("curva do sino" centrada em zero). Sortear cada entrada de uma matriz de forma independente dessa distribuição produz uma matriz <strong>gaussiana</strong>.
+          </p>
+        </div>
+
+        <div class="math-card">
+          <span class="eq-label">8 · Esparsidade e soma de linhas ativas</span>
+          <p>
+            Um vetor é <strong>esparso</strong> quando quase todas as entradas são zero. Se <code>w ∈ {0,1}^D</code> tem suporte <em>S</em> (sem posições repetidas), o produto <code>w · R</code> por uma matriz <em>R</em> com <em>D</em> linhas é simplesmente a <strong>soma das linhas</strong> de <em>R</em> indexadas por <em>S</em>, sem tocar nas demais: o custo é proporcional a <code>|S| · v</code>, não a <code>D · v</code>.
+            Exemplo: com <code>R</code> de linhas <code>[1,2]</code>, <code>[3,4]</code>, <code>[5,6]</code>, <code>[7,8]</code> e <code>w = (1,0,1,0)</code>, obtém-se <code>w · R = [1,2] + [5,6] = [6,8]</code>.
+          </p>
+        </div>
+      </section>
 
       <!-- #d09 -->
       <section id="d09" class="chapter-card" tabindex="-1">
         <span class="chapter-badge blue">Conceito #09 · Ângulos na Alta Dimensão</span>
-        <h2>O que são <code>orthogonal vectors</code> e a mágica de muitas dimensões?</h2>
+        <h3>O que são <code>orthogonal vectors</code> e a mágica de muitas dimensões?</h3>
         <p>
           Dois vetores são <strong>ortogonais</strong> quando formam um ângulo exato de <strong>90°</strong> (como os eixos <em>X</em> e <em>Y</em> de uma folha de papel). Matematicamente, isso acontece quando o <strong>produto escalar</strong> deles (multiplicar coordenada com coordenada e somar tudo) dá exatamente <strong>zero</strong>.
         </p>
@@ -515,7 +732,7 @@
       <!-- #d10 -->
       <section id="d10" class="chapter-card" tabindex="-1">
         <span class="chapter-badge blue">Conceito #10 · Construindo o Projetor R_s</span>
-        <h2>O que é uma <code>randomly oriented quasi-orthonormal base</code>?</h2>
+        <h3>O que é uma <code>randomly oriented quasi-orthonormal base</code>?</h3>
         <p>
           Queremos construir uma tabela retangular <strong><code>R_s</code></strong> de tamanho <code>160.000 × v</code> (por exemplo, <code>160.000 × 600</code>) para projetar nossos dados. Cada uma das <em>v</em> colunas é uma nova "bússola" apontando numa direção diferente dentro do espaço de 160.000 dimensões.
         </p>
@@ -526,12 +743,17 @@
           <span class="callout-title">Ponte didática: Gram-Schmidt no Lab JL vs. SVD no artigo SWeeP</span>
           Existem dois jeitos clássicos de transformar colunas aleatórias quase-ortogonais em colunas perfeitamente ortonormais: <strong>Gram-Schmidt Modificado</strong> (que o nosso Laboratório JL usa em segundos no seu navegador para gerar a base ortonormal aleatória <code>Q</code>) e a <strong>SVD econômica</strong> (usada pelo SWeeP para gerar <code>R_s = U</code>). Ambas produzem subespaços ortonormais aleatórios com as mesmas propriedades estatísticas de preservação geométrica, embora suas colunas individuais não precisem coincidir um-para-um.
         </div>
+
+        <div class="callout intuition">
+          <span class="callout-title">Invariância à permutação de V<sub>MAP</sub></span>
+          Se você trocar a ordem da tabela <code>V<sub>MAP</sub></code> por qualquer permutação (bijeção) dos 20 aminoácidos, cada janela passa a ocupar outra coordenada de <code>W</code>, mas as duas listas de janelas de dois proteomas são renomeadas da mesma forma. A diferença simétrica entre os suportes, e portanto a distância <code>d(W<sub>1</sub>, W<sub>2</sub>)</code> no espaço original, <strong>não muda</strong>. Cuidado prático: ao projetar com a mesma <code>R<sub>s</sub></code>, coordenadas diferentes selecionam linhas diferentes dela. Nunca misture vetores <code>W<sub>s</sub></code> gerados com tabelas <code>V</code> diferentes (ou com bases <code>R<sub>s</sub></code> diferentes).
+        </div>
       </section>
 
       <!-- #d11 -->
       <section id="d11" class="chapter-card" tabindex="-1">
         <span class="chapter-badge blue">Conceito #11 · Fatoração Matricial</span>
-        <h2>O que é <code>Singular Value Decomposition</code> (SVD)?</h2>
+        <h3>O que é <code>Singular Value Decomposition</code> (SVD)?</h3>
         <p>
           Pense em qualquer matriz retangular <em>A</em> como uma máquina que pega vetores e os deforma. A <strong>Decomposição em Valores Singulares</strong> (<strong>SVD</strong>) revela um segredo geométrico impressionante: <em>qualquer</em> transformação linear de matriz pode ser quebrada em apenas 3 movimentos simples — <code>A = U · Σ · Vᵀ</code>:
         </p>
@@ -603,12 +825,12 @@
         </div>
 
         <div class="callout alert">
-          <span class="callout-title">Alerta do Artigo #2 · Grafia "Single Value Decomposition", B "vetor aleatório" e os 190,7 GiB evitados</span>
+          <span class="callout-title">Alerta do Artigo #4 · Grafia "Single Value Decomposition", B "vetor aleatório" e os 190,7 GiB evitados</span>
           Três detalhes da página 4 do artigo original costumam travar quem tenta implementá-lo pela primeira vez:
           <ul class="clean-list" style="margin-top: 0.45rem; margin-bottom: 0;">
             <li><strong>Erro de grafia e termo impreciso:</strong> O artigo escreve <em>Single Value Decomposition</em> (em vez do nome correto <strong>Singular Value Decomposition</strong>) e se refere à matriz aleatória <code>B</code> (de <code>160.000 × 600</code>) como um "random vector".</li>
             <li><strong>SVD sobre <code>B</code>, não sobre os dados <code>W</code>:</strong> O SWeeP <em>não</em> calcula PCA/SVD sobre os proteomas! Ele aplica <strong>SVD econômica</strong> (<em>economy-size</em>) diretamente sobre a matriz aleatória <code>B</code> para extrair apenas suas colunas ortonormais esquerdas <code>R_s = U</code>.</li>
-            <li><strong>Economia absurda de memória:</strong> Montar uma matriz de covariância tradicional <code>160.000 × 160.000</code> em <code>Float64</code> consumiria <strong>~190,7 GiB de RAM</strong> (inviável em notebooks). Já a SVD econômica de <code>B</code> (<code>160.000 × 600</code>) gasta apenas ~<code>768 MB</code> para a matriz e cerca de <strong>2 a 3 GB de RAM</strong> de pico durante a fatoração!</li>
+            <li><strong>Economia absurda de memória:</strong> Montar a matriz densa <code>U</code> da SVD completa (<code>u × u</code>, com <code>u = 160.000</code>) em <code>Float64</code> consumiria <strong>~190,7 GiB de RAM</strong> (inviável em notebooks). Já a SVD econômica de <code>B</code> (<code>160.000 × 600</code>) gasta apenas ~<code>732,4 MiB</code> para a matriz (contra ~<code>190,7 GiB</code> da matriz densa) e cerca de <strong>~2–3 GiB de RAM</strong> de pico durante a fatoração!</li>
           </ul>
         </div>
       </section>
@@ -616,7 +838,7 @@
       <!-- #d12 + LAB JL -->
       <section id="d12" class="chapter-card" tabindex="-1">
         <span class="chapter-badge blue">Conceito #12 · A Garantia Matemática da Projeção</span>
-        <h2>O que diz o <code>Johnson and Lindenstrauss lemma</code>?</h2>
+        <h3>O que diz o <code>Johnson and Lindenstrauss lemma</code>?</h3>
         <p>
           O <strong>Lema de Johnson-Lindenstrauss (JL)</strong> é a ponte que torna o SWeeP seguro. Ele prova que você pode pegar pontos espalhados em um espaço gigantesco (<code>u</code> dimensões, como 160.000) e projetá-los por uma base aleatória ortonormal para um espaço minúsculo (<code>v</code> dimensões, como 600) — e, mesmo assim, <strong>as distâncias relativas entre todos os pares de pontos permanecem quase intactas</strong> dentro de uma margem controlada <code>[1 − ε<sub>JL</sub>, 1 + ε<sub>JL</sub>]</code>!
         </p>
@@ -624,8 +846,23 @@
           Apenas um cuidado visual importante: ao espremer de <code>u</code> para <code>v</code> dimensões, todo vetor fica naturalmente menor pelo fator de escala <code>√(v / u)</code>. Multiplicando as distâncias projetadas pelo fator compensatório global <strong><code>√(u / v)</code></strong>, todas as razões voltam a orbitar em torno de <strong>1,0</strong>! Como multiplicar todas as distâncias por uma mesma constante não muda quem está mais perto de quem, na prática do SWeeP (Eq. 9: <code>W_s = W · R_s</code>) a topologia das distâncias e a árvore UPGMA ficam idênticas mesmo sem rescalar.
         </p>
 
-        <div id="lab-jl" class="lab-panel" data-widget="jl-lab" tabindex="-1">
-          <h3 style="margin-top: 0;">Laboratório Interativo de Alta Dimensão (Ortogonalidade &amp; Lema JL)</h3>
+        <h4 id="eq-9">Equação 9 · Projeção ortonormal <em>W<sub>s</sub></em> = <em>W</em> · <em>R<sub>s</sub></em> e a razão do Lema JL</h4>
+        <div class="math-card">
+          <span class="eq-label">Eq. 9</span>
+          <div data-tex-block="W_s = W \cdot R_s \in \mathbb{R}^{v}, \qquad W_s = W_r \cdot R_s = \sum_{j \in S} W_r[j]\, R_s[j, :], \quad S = \{ j \in [0, u-1] : W_r[j] &gt\; 0 \}">W_s = W · R_s (caso binário); no caso ponderado, W_s = W_r · R_s = soma, para j no suporte S, de W_r[j] · R_s[j, :]</div>
+          <div data-tex-block="R_s = U_{u \times v} \ \text{em}\ B_{u \times v} = U_{u \times v}\, \Sigma_{\text{SVD}}\, V^{T}, \quad B_{u \times v} \sim \mathcal{N}(0,1)">R_s = U_(u x v), obtida da SVD econômica de B_(u x v) = U Sigma_SVD V^T, com B gaussiana N(0,1)</div>
+          <div data-tex-block="1 - \varepsilon_{\text{JL}} \;\le\; \sqrt{\frac{u}{v}}\,\frac{d(W_{s,1}, W_{s,2})}{d(W_1, W_2)} \;\le\; 1 + \varepsilon_{\text{JL}}, \qquad v \ge C_{\text{JL}}\,\frac{\ln N}{\varepsilon_{\text{JL}}^{2}}">1 − eps_JL ≤ raiz(u/v) · d(W_s1, W_s2) / d(W_1, W_2) ≤ 1 + eps_JL, quando v ≥ C_JL · ln(N) / eps_JL^2</div>
+        </div>
+        <p>
+          A primeira linha é a projeção: no caso binário, <em>W<sub>s</sub></em> é a soma das linhas de <em>R<sub>s</sub></em> indexadas pelo suporte de <em>W</em> (nivelamento geométrico, item 8); no caso ponderado, cada linha é multiplicada pelo peso <em>W<sub>r</sub></em>[<em>j</em>]. A segunda linha lembra de onde vem <em>R<sub>s</sub></em> (Estágio 3, #d10–#d11). A terceira é o enunciado do Lema JL para <em>N</em> proteomas: <code>C<sub>JL</sub></code> é uma constante universal do lema e <code>ε<sub>JL</sub> ∈ (0, 1)</code> é a tolerância (distinta de <code>ε<sub>primo</sub></code>). A correlação <code>r<sub>Pearson</sub> = 0,98</code> (<code>p &lt; 0,01</code>) relatada para <code>v = 600</code> é uma medida empírica, não uma prova do lema.
+        </p>
+      </section>
+
+      <!-- #lab-jl -->
+      <section id="lab-jl" class="chapter-card" tabindex="-1">
+        <span class="chapter-badge blue">Laboratório Interativo · Alta Dimensão</span>
+        <h3>Laboratório Interativo de Alta Dimensão (Ortogonalidade &amp; Lema JL)</h3>
+        <div class="lab-panel" data-widget="jl-lab">
           <p style="font-size: 0.92rem; color: var(--ink-muted);">
             Arraste os controles abaixo para ver dois fenômenos que não aparecem em 2D/3D: (1) ao aumentar <strong>u</strong>, os ângulos entre vetores aleatórios concentram-se em <strong>90°</strong>; (2) ao aumentar <strong>v</strong>, as razões de distância concentram-se dentro da faixa verde <code>[1 − ε<sub>JL</sub>, 1 + ε<sub>JL</sub>]</code>. <em>(Para bandas estreitas como ε<sub>JL</sub> ≤ 0,15 alcançarem cobertura quase total, são necessárias dimensões maiores, v &gt; 48.)</em>
           </p>
@@ -683,9 +920,16 @@
             </div>
           </div>
 
-          <div style="display: flex; justify-content: flex-end; margin-bottom: 0.75rem;">
+          <div class="jl-preset-row">
+            <div class="jl-presets-group" role="group" aria-label="Cenários rápidos do Lab JL">
+              <button type="button" class="ctrl-btn" data-jl-preset="200,4">Cenário A: u = 200, v = 4 (pouquíssimas dimensões)</button>
+              <button type="button" class="ctrl-btn" data-jl-preset="500,48">Cenário B: u = 500, v = 48 (mais dimensões)</button>
+            </div>
             <button type="button" class="ctrl-btn" data-testid="jl-reset">Restaurar padrões (u=200, v=24)</button>
           </div>
+          <p style="font-size: 0.85rem; color: var(--ink-muted);">
+            Os cenários rápidos alteram apenas <strong>u</strong> e <strong>v</strong> (preservando <strong>N</strong> e ε<sub>JL</sub>) para contrastar uma projeção muito apertada com uma folgada.
+          </p>
 
           <div class="charts-grid">
             <div class="chart-card">
@@ -700,19 +944,41 @@
         </div>
       </section>
 
-      <!-- =================================================================== -->
-      <!-- METADE 1 · ATO IV                                                   -->
-      <!-- =================================================================== -->
-      <div class="act-banner act-4">
-        <span class="act-kicker">Metade 1 · Ato IV</span>
-        <h2>O Pipeline SWeeP em Ação: Dos Peptídeos à Árvore Filogenética</h2>
-        <p>Agora conectamos os dois atores finais: acompanhe ao vivo cada etapa matemática do algoritmo sobre 4 casos didáticos curados e veja como nasce a árvore evolutiva.</p>
-      </div>
+
+        <div class="callout intuition">
+          <span class="callout-title">Ponte para o Estágio 4</span>
+          Com a base ortonormal <code>R_s</code> e a garantia do Lema JL em mãos, falta ver o pipeline completo funcionando. No Estágio 4, primeiro entendemos a árvore UPGMA e em seguida percorremos o simulador do passo 0 ao 12.
+        </div>
+      </section>
+
+      <section class="stage-section" id="stage-4" aria-labelledby="stage-4-title">
+        <header class="stage-banner stage-4">
+          <span class="act-kicker">Estágio 4 de 5 · SWeeP em Ação</span>
+          <h2 id="stage-4-title">O Pipeline SWeeP em Ação: Dos Peptídeos à Árvore Filogenética</h2>
+          <p>Primeiro entendemos o que é uma árvore filogenética e como o UPGMA a desenha; depois acompanhe ao vivo cada etapa matemática do algoritmo sobre 4 casos didáticos curados e veja como nasce a árvore evolutiva.</p>
+        </header>
+
+      <!-- #d13 -->
+      <section id="d13" class="chapter-card" tabindex="-1">
+        <span class="chapter-badge plum">Conceito #13 · O Destino Final do Artigo</span>
+        <h3>O que é uma <code>árvore filogenética</code> (e como o UPGMA a desenha)?</h3>
+        <p>
+          Uma <strong>árvore filogenética</strong> é um "mapa genealógico" que mostra quais organismos são mais próximos evolutivamente. Cada ponta (folha) à esquerda representa um proteoma; quanto mais cedo dois ramos se unem, menor é a distância entre seus vetores <code>W_s</code>!
+        </p>
+        <p>
+          Para construir a árvore a partir da matriz de distâncias 4 × 4 do simulador, usamos o método hierárquico <strong>UPGMA</strong> (<em>Unweighted Pair Group Method with Arithmetic Mean</em>):
+        </p>
+        <ol class="clean-list">
+          <li><strong>Fusão 1 (altura <code>h₁ = 0,000000</code>):</strong> Como <code>Seq A</code> e <code>Seq C</code> têm distância zero (invariância à sintenia), elas se fundem na própria linha de base formando <code>{Seq A, Seq C}</code>.</li>
+          <li><strong>Fusão 2 (altura <code>h₂ = 0,015718</code>):</strong> Em seguida, <code>Seq B</code> (que difere apenas na mutação do bit 0) junta-se ao grupo anterior.</li>
+          <li><strong>Fusão 3 (altura <code>h₃ = 0,037330</code>):</strong> Por fim, calcula-se a média aritmética das distâncias de <code>Seq D</code> para os 3 membros de <code>{Seq A, Seq C, Seq B}</code>: <code>(0,038249 + 0,038249 + 0,035492) / 3 = 0,037330</code>, conectando o <em>outgroup</em> na raiz.</li>
+        </ol>
+      </section>
 
       <!-- SIMULADOR SWEEP -->
       <section id="sim-sweep" class="chapter-card" tabindex="-1">
         <span class="chapter-badge plum">Simulador Interativo · Estilo StatQuest</span>
-        <h2>Simulador SWeeP Passo a Passo (escala compacta <code>v_sim = 8</code>)</h2>
+        <h3>Simulador SWeeP Passo a Passo (escala compacta <code>v_sim = 8</code>)</h3>
         <p>
           Na vida real, o SWeeP projeta para <code>v = 600</code> dimensões. Para que você consiga enxergar <strong>todas as dimensões na tela</strong> sem perder o rigor exato da Eq. 9, este simulador usa uma matriz aleatória real gerada em Python com <code>seed = 42</code> e projetada para <strong><code>v_sim = 8</code> dimensões</strong> sobre quatro proteomas curados (<code>Seq A</code> a <code>Seq D</code>).
         </p>
@@ -729,12 +995,22 @@
             <div class="transport-btns">
               <button type="button" class="ctrl-btn" data-testid="sweep-prev">Passo anterior</button>
               <button type="button" class="ctrl-btn primary" data-testid="sweep-next">Próximo passo</button>
-              <button type="button" class="ctrl-btn" data-testid="sweep-play">Reproduzir</button>
+              <button type="button" class="ctrl-btn" data-testid="sweep-play" aria-pressed="false">Reproduzir</button>
               <button type="button" class="ctrl-btn" data-testid="sweep-reset">Reiniciar</button>
             </div>
           </div>
 
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.65rem;">
+          <div class="sweep-jumps-bar" role="group" aria-label="Saltar para um marco do simulador">
+            <span style="font-size: 0.82rem; font-weight: 700; color: var(--ink-muted);">Ir direto para:</span>
+            <button type="button" class="pill-btn" data-sweep-jump="0" aria-pressed="false">Passo 0 · Janelas</button>
+            <button type="button" class="pill-btn" data-sweep-jump="6" aria-pressed="false">Passo 6 · M<sub>b</sub></button>
+            <button type="button" class="pill-btn" data-sweep-jump="7" aria-pressed="false">Passo 7 · W</button>
+            <button type="button" class="pill-btn" data-sweep-jump="8" aria-pressed="false">Passo 8 · W<sub>s</sub></button>
+            <button type="button" class="pill-btn" data-sweep-jump="9" aria-pressed="false">Passo 9 · Distâncias</button>
+            <button type="button" class="pill-btn" data-sweep-jump="10" aria-pressed="false">Passo 10 · UPGMA</button>
+          </div>
+
+          <div class="sim-step-row">
             <strong data-testid="sweep-step-label" aria-live="polite" style="color: var(--plum); font-size: 0.95rem;">Passo 0 / 12</strong>
             <span style="font-size: 0.82rem; color: var(--ink-muted);">0–5: Janela 11011 · 6: Matriz M_b · 7: Vetor W · 8: Projeção W_s · 9: Distâncias · 10–12: UPGMA</span>
           </div>
@@ -788,39 +1064,253 @@
             </div>
           </div>
         </div>
+
+        <h4 id="stage4-extensoes">Extensões limitadas do Estágio 4 (abas)</h4>
+        <p>
+          As duas abas abaixo ficam <strong>isoladas</strong> do simulador acima: elas não alteram os quatro proteomas curados, o dendrograma principal nem a submatriz de 14 × 8 coordenadas ativas.
+        </p>
+
+        <div class="toggle-stage" data-toggle-group="stage4-ext">
+          <div class="toggle-bar" role="group" aria-label="Escolher extensão do Estágio 4">
+            <button type="button" class="pill-btn active" data-state="mascara" aria-pressed="true">1. Calculadora de Máscara &amp; Saturação</button>
+            <button type="button" class="pill-btn" data-state="mr-epsilon" aria-pressed="false">2. Peso Posicional ε<sub>primo</sub> (M<sub>r</sub>)</button>
+          </div>
+
+          <div class="toggle-panel" data-panel="mascara" id="ext-mascara">
+            <h5>Calculadora analítica de máscara, memória e ocupação (custo O(1))</h5>
+            <p>
+              Escolha alfabeto, máscara e um perfil de organismo. A calculadora <strong>não projeta nenhuma sequência</strong>: aplica apenas fórmulas fechadas. Ela calcula <code>k = α + γ + β</code>, as dimensões <code>|Σ<sub>alf</sub>|<sup>α</sup> × |Σ<sub>alf</sub>|<sup>β</sup></code> da grade, <code>u = |Σ<sub>alf</sub>|<sup>α+β</sup></code>, a memória da matriz aleatória <em>B</em> (<em>u</em> × 600, padrão produtivo <code>v = 600</code>) em <code>Float64</code>, o número esperado de janelas <code>n<sub>janelas</sub> ≈ n<sub>seq</sub> · max(0, L̄ − k + 1)</code>, a razão <code>n<sub>janelas</sub>/u</code> e a ocupação esperada <code>1 − e<sup>−n<sub>janelas</sub>/u</sup></code>. Esse modelo supõe janelas distribuídas uniformemente entre as células; proteomas reais não são uniformes, então trate o resultado como estimativa de ordem de grandeza. Os perfis são valores didáticos de referência embutidos no motor (proteínas: viral 15 × 320, bacteriano 4.000 × 320, eucarioto 20.000 × 450; ácidos nucleicos: 1 × 30.000, 1 × 4.000.000 e 50 × 120.000), não medições de organismos específicos.
+            </p>
+
+            <div class="ext-controls-grid">
+              <label class="ext-field">Alfabeto
+                <select data-ext-alphabet>
+                  <option value="protein" selected>Proteína (20 aminoácidos)</option>
+                  <option value="dna">DNA (ACGT)</option>
+                  <option value="rna">RNA (ACGU)</option>
+                </select>
+              </label>
+              <label class="ext-field">Máscara
+                <select data-ext-mask>
+                  <option value="11011" selected>11011 (padrão SWeeP)</option>
+                  <option value="11111">11111 (5-mer contíguo)</option>
+                  <option value="110011">110011 (gap central 2)</option>
+                  <option value="1110111">1110111 (alta especificidade)</option>
+                  <option value="111000011">111000011 (gap longo)</option>
+                </select>
+              </label>
+              <label class="ext-field">Perfil de organismo
+                <select data-ext-profile>
+                  <option value="viral" selected>Viral</option>
+                  <option value="bacterial">Bacteriano</option>
+                  <option value="eukaryotic">Eucarioto</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="ext-kpis">
+              <div class="kpi-box"><span class="kpi-label">Janela k</span><span class="kpi-value" data-testid="ext-mask-k">—</span></div>
+              <div class="kpi-box"><span class="kpi-label">Grade (linhas × colunas)</span><span class="kpi-value" data-testid="ext-mask-dims">—</span></div>
+              <div class="kpi-box"><span class="kpi-label">Células u</span><span class="kpi-value" data-testid="ext-mask-u">—</span></div>
+              <div class="kpi-box"><span class="kpi-label">B (u × 600) em Float64</span><span class="kpi-value" data-testid="ext-mask-ram">—</span></div>
+              <div class="kpi-box"><span class="kpi-label">Janelas esperadas</span><span class="kpi-value" data-testid="ext-mask-windows">—</span></div>
+              <div class="kpi-box"><span class="kpi-label">Razão janelas / u</span><span class="kpi-value" data-testid="ext-mask-ratio">—</span></div>
+              <div class="kpi-box"><span class="kpi-label">Ocupação esperada</span><span class="kpi-value" data-testid="ext-mask-occupancy">—</span></div>
+            </div>
+            <div class="alert-banner alert--ok" data-testid="ext-mask-alert" role="status" aria-live="polite"></div>
+          </div>
+
+          <div class="toggle-panel" data-panel="mr-epsilon" id="ext-mr-epsilon" hidden>
+            <h5>Peso posicional ε<sub>primo</sub> e perda da invariância à sintenia</h5>
+            <p>
+              Com <code>ε<sub>primo</sub> = 0</code>, <em>M<sub>r</sub></em> colapsa em <em>M<sub>b</sub></em> e <code>d(Seq A, Seq C) = 0</code>. Com <code>ε<sub>primo</sub> &gt; 0</code>, o peso de cada janela depende dos primos das posições globais em que ela ocorre; inverter a ordem das proteínas (<code>Seq C</code>) muda esses primos e a distância <code>d(Seq A, Seq C)</code> passa a ser <strong>maior que zero</strong>. Este painel recalcula uma matriz de distâncias e uma árvore UPGMA <strong>próprias</strong>; o dendrograma do simulador principal continua usando <em>M<sub>b</sub></em>.
+            </p>
+            <div class="ext-mr-controls">
+              <label for="ext-eps">Peso posicional <span data-tex="\varepsilon_{\text{primo}}">ε_primo</span> (0 a 1)</label>
+              <input id="ext-eps" type="range" min="0" max="1" step="0.05" value="0" data-ext-eps>
+              <strong data-testid="ext-mr-eps-val">0,00</strong>
+            </div>
+            <div class="table-wrapper sim-dist-wrap" tabindex="0" role="region" aria-label="Matriz de distâncias euclidianas com peso posicional">
+              <table class="data-table sim-dist-table">
+                <caption>Distâncias entre <code>W<sub>s</sub></code> ponderados por <code>M<sub>r</sub></code> (R<sup>8</sup>)</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Caso</th>
+                    <th scope="col">Seq A</th>
+                    <th scope="col">Seq B</th>
+                    <th scope="col">Seq C</th>
+                    <th scope="col">Seq D</th>
+                  </tr>
+                </thead>
+                <tbody data-testid="ext-mr-dist-table"></tbody>
+              </table>
+            </div>
+            <p style="margin-block-start: 0.75rem; margin-bottom: 0.25rem;">Fusões UPGMA com os pesos atuais:</p>
+            <ol class="ext-upgma-list" data-testid="ext-mr-upgma-list"></ol>
+          </div>
+        </div>
       </section>
 
-      <!-- #d13 -->
-      <section id="d13" class="chapter-card" tabindex="-1">
-        <span class="chapter-badge plum">Conceito #13 · O Destino Final do Artigo</span>
-        <h2>O que é uma <code>árvore filogenética</code> (e como o UPGMA a desenha)?</h2>
-        <p>
-          Uma <strong>árvore filogenética</strong> é um "mapa genealógico" que mostra quais organismos são mais próximos evolutivamente. Cada ponta (folha) à esquerda representa um proteoma; quanto mais cedo dois ramos se unem, menor é a distância entre seus vetores <code>W_s</code>!
-        </p>
-        <p>
-          Para construir a árvore a partir da matriz de distâncias 4 × 4 do simulador, usamos o método hierárquico <strong>UPGMA</strong> (<em>Unweighted Pair Group Method with Arithmetic Mean</em>):
-        </p>
-        <ol class="clean-list">
-          <li><strong>Fusão 1 (altura <code>h₁ = 0,000000</code>):</strong> Como <code>Seq A</code> e <code>Seq C</code> têm distância zero (invariância à sintenia), elas se fundem na própria linha de base formando <code>{Seq A, Seq C}</code>.</li>
-          <li><strong>Fusão 2 (altura <code>h₂ = 0,015718</code>):</strong> Em seguida, <code>Seq B</code> (que difere apenas na mutação do bit 0) junta-se ao grupo anterior.</li>
-          <li><strong>Fusão 3 (altura <code>h₃ = 0,037330</code>):</strong> Por fim, calcula-se a média aritmética das distâncias de <code>Seq D</code> para os 3 membros de <code>{Seq A, Seq C, Seq B}</code>: <code>(0,038249 + 0,038249 + 0,035492) / 3 = 0,037330</code>, conectando o <em>outgroup</em> na raiz.</li>
-        </ol>
+
+        <div class="callout intuition">
+          <span class="callout-title">Ponte para o Estágio 5</span>
+          Você viu cada passo funcionar em escala reduzida (<code>v_sim = 8</code>). O Estágio 5 traduz isso em decisões de laboratório, diagnóstico de falhas e código Python verificado.
+        </div>
       </section>
 
-      <!-- =================================================================== -->
-      <!-- METADE 2 · PYTHON & FRONTEIRA LLM                                   -->
-      <!-- =================================================================== -->
-      <div class="act-banner part-2">
-        <span class="act-kicker">Metade 2 · Da Intuição ao Código</span>
-        <h2>Implementando o SWeeP em Python (<code>numpy</code> &amp; <code>scipy.sparse</code>)</h2>
-        <p>Com todos os 13 conceitos claros na mente, cada linha de código abaixo mapeia diretamente uma equação da Metade 1 — pronta para rodar no seu computador em escala real (v = 600).</p>
-      </div>
+      <section class="stage-section" id="stage-5" aria-labelledby="stage-5-title">
+        <header class="stage-banner stage-5">
+          <span class="act-kicker">Estágio 5 de 5 · Da Intuição ao Código</span>
+          <h2 id="stage-5-title">Implementando o SWeeP em Python (<code>numpy</code> &amp; <code>scipy.sparse</code>)</h2>
+          <p>Com os conceitos dos Estágios 1–4 claros na mente, aprenda a parametrizar o método, diagnosticar falhas e rodar cada linha de código abaixo, que mapeia diretamente uma equação do livro — pronta para rodar no seu computador em escala real (v = 600).</p>
+        </header>
+
+      <!-- #guia-pratico -->
+      <section id="guia-pratico" class="chapter-card" tabindex="-1">
+        <span class="chapter-badge amber">Guia Prático · Parametrização em Laboratório</span>
+        <h3>Como escolher máscara, <code>v</code> e reaproveitar a base em um dataset novo</h3>
+        <p>
+          As escolhas abaixo derivam diretamente das Equações 1–9: elas não são receitas mágicas, mas consequências das fórmulas que você já viu. Valide sempre com a calculadora do Estágio 4 (<a href="#ext-mascara">#ext-mascara</a>) antes de rodar um proteoma completo.
+        </p>
+
+        <h4 id="guia-mascara">Escolha da máscara <code>(α, β, γ)</code></h4>
+        <p>
+          A máscara fixa a janela <code>k = α + γ + β</code> e o número de células <code>u = |Σ<sub>alf</sub>|<sup>α+β</sup></code> (Eq. 5). Células demais encarecem a matriz aleatória <em>B</em> (<em>u</em> × <em>v</em>, 8 bytes por entrada em <code>Float64</code>); de menos, janelas diferentes caem na mesma célula e saturam <em>M<sub>b</sub></em>: a ocupação esperada é <code>1 − e<sup>−n<sub>janelas</sub>/u</sup></code>.
+        </p>
+        <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="guia-mascara-caption">
+          <table class="data-table">
+            <caption id="guia-mascara-caption">Máscaras pré-configuradas na calculadora (alfabeto de proteínas, <code>v = 600</code>)</caption>
+            <thead>
+              <tr>
+                <th scope="col">Máscara</th>
+                <th scope="col">Janela k</th>
+                <th scope="col">Células u</th>
+                <th scope="col">B (u × 600) em Float64</th>
+                <th scope="col">Leitura prática</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row"><code>11011</code></th><td>5</td><td>160.000</td><td>~732,4 MiB</td><td>Padrão do SWeeP; equilíbrio entre memória e colisões.</td></tr>
+              <tr><th scope="row"><code>11111</code></th><td>5</td><td>3.200.000</td><td>~14,3 GiB</td><td>5-mer contíguo: sem lacuna, perde a tolerância a mutações na posição central.</td></tr>
+              <tr><th scope="row"><code>110011</code></th><td>6</td><td>160.000</td><td>~732,4 MiB</td><td>Mesmo <em>u</em> do padrão com lacuna central maior; exige proteínas com ao menos 6 resíduos.</td></tr>
+              <tr><th scope="row"><code>1110111</code></th><td>7</td><td>64.000.000</td><td>~286,1 GiB</td><td>Alta especificidade, porém inviável para <em>B</em> densa em memória comum.</td></tr>
+              <tr><th scope="row"><code>111000011</code></th><td>9</td><td>3.200.000</td><td>~14,3 GiB</td><td>Lacuna longa; exige proteínas com ao menos 9 resíduos.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Para DNA/RNA o alfabeto tem 4 símbolos: a máscara <code>11011</code> gera apenas <code>u = 4⁴ = 256</code> células e satura rapidamente em genomas inteiros. Nesses casos aumente o número de bits ativos antes de confiar nos vetores.
+        </p>
+
+        <h4 id="guia-v">Escolha da dimensão projetada <code>v</code></h4>
+        <p>
+          Pela Eq. 9, a distorção relativa das distâncias fica dentro de <code>1 ± ε<sub>JL</sub></code> quando <code>v ≥ C<sub>JL</sub> · ln(N) / ε<sub>JL</sub><sup>2</sup></code>: <em>v</em> cresce só logaritmicamente com o número <em>N</em> de proteomas, mas com o <strong>inverso do quadrado</strong> da tolerância desejada. O artigo usa <code>v = 600</code> (padrão produtivo deste livro) e reporta <code>r<sub>Pearson</sub> = 0,98</code> entre as distâncias projetadas e originais. Para intuição, use o <a href="#lab-jl">Lab JL</a>: ele mostra a banda <code>[1 − ε<sub>JL</sub>, 1 + ε<sub>JL</sub>]</code> sendo preenchida à medida que <em>v</em> aumenta. Lembre que o custo de memória e de SVD cresce com <code>u · v</code> (cerca de <strong>~2–3 GiB</strong> de pico para <code>u = 160.000</code> e <code>v = 600</code>).
+        </p>
+
+        <h4 id="guia-npy">Reuso da base <code>R<sub>s</sub></code> em arquivos <code>.npy</code></h4>
+        <p>
+          Gere <code>R<sub>s</sub></code> <strong>uma única vez</strong> (<code>seed</code> fixa, <code>np.save</code>) e reutilize o mesmo arquivo <code>.npy</code> (cerca de <code>~732,4 MiB</code> para <code>160.000 × 600</code>) em todos os proteomas que você pretende comparar. Vetores <code>W<sub>s</sub></code> só são comparáveis entre si quando derivam da mesma <code>R<sub>s</sub></code> e da mesma tabela <code>V<sub>MAP</sub></code> (veja o #d10).
+        </p>
+
+        <h4 id="guia-consumidores">O que fazer com os vetores <code>W<sub>s</sub></code></h4>
+        <p>
+          O livro implementa e visualiza <strong>UPGMA</strong> (Estágio 4). Como o resultado é um vetor numérico de <em>v</em> dimensões por proteoma (ou uma matriz de distâncias), ele também pode alimentar outros consumidores, que <strong>não são executados neste livro</strong>: <em>Neighbor-Joining</em> (árvores a partir de uma matriz de distâncias), <em>Ward</em> (agrupamento hierárquico sobre vetores euclidianos), <em>PCA</em> (visualização em poucas dimensões) e <em>SVM</em> (classificação supervisionada).
+        </p>
+        <div class="callout warn">
+          <span class="callout-title">Fora do escopo: os dois estudos de caso do artigo</span>
+          O artigo original também reporta dois estudos empíricos de grande escala (<strong>8.426 proteomas mitocondriais</strong> e <strong>10.324 proteomas bacterianos</strong>). Eles <strong>não são reproduzidos</strong> neste livro: carregar esses conjuntos no navegador está fora do escopo. Consulte o artigo para os resultados.
+        </div>
+      </section>
+
+      <!-- #diagnostico-falhas -->
+      <section id="diagnostico-falhas" class="chapter-card" tabindex="-1">
+        <span class="chapter-badge coral">Diagnóstico · Sintoma → Causa Raiz → Correção</span>
+        <h3>Diagnóstico de falhas comuns</h3>
+        <p>
+          Quando um resultado parece estranho, procure o sintoma na tabela abaixo. A última coluna remete ao capítulo (ou ao Alerta numerado) que explica a causa.
+        </p>
+        <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="diag-caption">
+          <table class="data-table">
+            <caption id="diag-caption">Sintomas, causas raiz e correções ligadas aos Alertas #1–#4</caption>
+            <thead>
+              <tr>
+                <th scope="col">Sintoma</th>
+                <th scope="col">Causa raiz</th>
+                <th scope="col">Correção</th>
+                <th scope="col">Onde ler</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Menos janelas do que o esperado; <code>X</code>, <code>B</code>, <code>Z</code>, <code>*</code>, <code>U</code> ou <code>O</code> no multiFASTA.</th>
+                <td><strong>Alerta #1:</strong> toda janela que toca um símbolo fora dos 20 canônicos é descartada, inclusive quando ele cai na posição ignorada (<code>bit '0'</code>) da máscara.</td>
+                <td>Aceitar o descarte. Não apague o símbolo para "fechar" a janela: isso fundiria resíduos distantes em palavras quiméricas.</td>
+                <td><a href="#d01">#d01</a>, <a href="#eq-5">Eq. 5</a></td>
+              </tr>
+              <tr>
+                <th scope="row"><code>f("ML")</code> diferente de 213, ou índices que não batem com o artigo.</th>
+                <td><strong>Alerta #2:</strong> <code>V(S_q − 1)</code> em vez de <code>(V(S_q) − 1)</code>, ou tabela <code>V</code> em ordem alfabética A–Z em vez de <code>ARNDCQEGHILKMFPSTWYV</code>.</td>
+                <td>Subtrair 1 do código <code>V(c)</code> e usar a <code>V<sub>MAP</sub></code> exata; validar com <code>f("ML") = 213</code> e <code>f⁻¹(213, 2) = "ML"</code>.</td>
+                <td><a href="#d07">#d07</a>, <a href="#eq-3">Eq. 3</a>, <a href="#eq-4">Eq. 4</a></td>
+              </tr>
+              <tr>
+                <th scope="row">Todos os proteomas parecem iguais ou as distâncias ficam achatadas.</th>
+                <td>Saturação de <em>M<sub>b</sub></em>: a razão <code>n<sub>janelas</sub>/u</code> é alta e a ocupação esperada <code>1 − e<sup>−n<sub>janelas</sub>/u</sup></code> se aproxima de 100%.</td>
+                <td>Usar máscara com mais bits ativos ou alfabeto maior; consultar a calculadora antes de rodar.</td>
+                <td><a href="#ext-mascara">#ext-mascara</a>, <a href="#guia-mascara">guia</a></td>
+              </tr>
+              <tr>
+                <th scope="row">Proteína sem contribuição ao vetor <em>W</em>.</th>
+                <td>Proteínas com <code>L<sub>ℓ</sub> &lt; k</code> geram zero janelas (Eq. 5).</td>
+                <td>Filtrar ou sinalizar proteínas menores que <em>k</em>; escolher máscara compatível com o comprimento mínimo esperado.</td>
+                <td><a href="#eq-5">Eq. 5</a></td>
+              </tr>
+              <tr>
+                <th scope="row">Dois proteomas parecem distantes apenas por diferirem muito em tamanho.</th>
+                <td>No espaço binário, <code>d² = |A △ B| ≥ ||A| − |B||</code>: tamanhos muito diferentes impõem distância mínima, mesmo se um conteúdo estiver dentro do outro.</td>
+                <td>Reportar os tamanhos de proteoma e comparar conjuntos de tamanho semelhante; normalizações alternativas ficam como trabalho futuro.</td>
+                <td><a href="#nivelamento-geometrico">nivelamento geométrico</a></td>
+              </tr>
+              <tr>
+                <th scope="row">Vetores ou árvores de execuções diferentes não são comparáveis.</th>
+                <td>Troca de <code>R<sub>s</sub></code> (outra <code>seed</code> ou outro <em>v</em>) ou de <code>V<sub>MAP</sub></code>: as coordenadas passam a selecionar linhas diferentes da base.</td>
+                <td>Fixar <code>seed</code>, salvar <code>R<sub>s</sub></code> em <code>.npy</code> e usar a mesma tabela <code>V<sub>MAP</sub></code> em todo o conjunto.</td>
+                <td><a href="#d10">#d10</a>, <a href="#guia-npy">guia</a></td>
+              </tr>
+              <tr>
+                <th scope="row">Células trocadas de lugar ou matriz <em>W</em> "embaralhada".</th>
+                <td>Ordem coluna-primeiro misturada com linha-primeiro: o índice correto é <code>(Y − 1)·|Σ<sub>alf</sub>|<sup>α</sup> + (X − 1)</code>.</td>
+                <td>Usar a ordem coluna-primeiro (<code>order='F'</code>); conferir com <code>(X, Y) = (213, 392) → 156.612</code>.</td>
+                <td><a href="#eq-8">Eq. 8</a>, <a href="#nivelamento-aritmetico">nivelamento aritmético</a></td>
+              </tr>
+              <tr>
+                <th scope="row">Valores acima de 1 em <em>W</em> ao usar SciPy.</th>
+                <td><code>csr_matrix</code> soma coordenadas duplicadas: sem binarização, <em>M<sub>b</sub></em> vira contagem.</td>
+                <td>Chamar <code>sum_duplicates()</code> e forçar <code>data[:] = 1.0</code>, como no Bloco 3.</td>
+                <td><a href="#py-block-3">Bloco 3</a></td>
+              </tr>
+              <tr>
+                <th scope="row"><em>M<sub>r</sub></em> perde reversibilidade com muitas ocorrências.</th>
+                <td><strong>Alerta #3:</strong> o produto não normalizado de <code>14</code> primos já ultrapassa <code>2⁵³</code> e perde precisão inteira na mantissa de <code>Float64</code>.</td>
+                <td>Usar <em>M<sub>b</sub></em> (padrão) ou o cálculo logarítmico; não depender de fatoração exata para muitas ocorrências.</td>
+                <td><a href="#d08">#d08</a>, <a href="#metade-2-python">nota <em>M<sub>r</sub></em></a></td>
+              </tr>
+              <tr>
+                <th scope="row"><code>MemoryError</code> ao gerar <code>R<sub>s</sub></code>.</th>
+                <td><strong>Alerta #4:</strong> uma matriz densa <code>u × u</code> custaria <code>~190,7 GiB</code>; a SVD econômica de <em>B</em> (<code>160.000 × 600</code>) usa <code>~732,4 MiB</code> e cerca de <code>~2–3 GiB</code> de pico.</td>
+                <td>Usar <code>np.linalg.svd(b_mat, full_matrices=False)</code> (Bloco 4), reservar RAM e reutilizar o <code>.npy</code>.</td>
+                <td><a href="#d11">#d11</a>, <a href="#py-block-4">Bloco 4</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
 
       <section id="metade-2-python" class="chapter-card" tabindex="-1">
         <span class="chapter-badge amber">Implementação Idiomática &amp; Verificada</span>
-        <h2>Pipeline Modular em Python 3 (<code>v = 600</code> em produção / <code>v = 8</code> em paridade)</h2>
+        <h3>Pipeline Modular em Python 3 (<code>v = 600</code> em produção / <code>v = 8</code> em paridade)</h3>
         <p>
-          Estes cinco blocos formam um módulo Python limpo, testado automaticamente pelo script <code>verify_parity.py</code> contra o simulador JavaScript da página. Em produção real com proteomas completos, mantenha <strong><code>v = 600</code></strong> (como no artigo da UFPR), reserve cerca de <strong>2 a 3 GB de RAM</strong> ao gerar <code>R_s</code> e salve a base em formato binário <code>.npy</code> para reutilizá-la sem recalcular a SVD.
+          Estes cinco blocos formam um módulo Python limpo, testado automaticamente pelo script <code>verify_parity.py</code> contra o simulador JavaScript da página. Em produção real com proteomas completos, mantenha <strong><code>v = 600</code></strong> (como no artigo da UFPR), reserve cerca de <strong>~2–3 GiB de RAM</strong> ao gerar <code>R_s</code> e salve a base em formato binário <code>.npy</code> para reutilizá-la sem recalcular a SVD.
         </p>
 
         <!-- Bloco 1 -->
@@ -879,9 +1369,11 @@ V_MAP = {aa: idx <span class="py-kw">for</span> idx, aa <span class="py-kw">in</
 
 <span class="py-kw">def</span> <span class="py-fn">f_inverse</span>(code: <span class="py-bi">int</span>, length: <span class="py-bi">int</span> = <span class="py-num">2</span>) -&gt; <span class="py-bi">str</span>:
     <span class="py-str">"""Decodifica índice vigesimal de volta para aminoácidos."""</span>
+    <span class="py-kw">if</span> <span class="py-kw">not</span> <span class="py-bi">isinstance</span>(length, <span class="py-bi">int</span>) <span class="py-kw">or</span> <span class="py-bi">isinstance</span>(length, <span class="py-bi">bool</span>) <span class="py-kw">or</span> length &lt; <span class="py-num">1</span>:
+        <span class="py-kw">raise</span> <span class="py-bi">ValueError</span>(<span class="py-str">f"Comprimento inválido em f_inverse: {length!r}"</span>)
     max_code = <span class="py-num">20</span> ** length
-    <span class="py-kw">if</span> code &lt; <span class="py-num">1</span> <span class="py-kw">or</span> code &gt; max_code:
-        <span class="py-kw">raise</span> <span class="py-bi">ValueError</span>(<span class="py-str">f"Código fora de [1, {max_code}]: {code}"</span>)
+    <span class="py-kw">if</span> <span class="py-kw">not</span> <span class="py-bi">isinstance</span>(code, <span class="py-bi">int</span>) <span class="py-kw">or</span> <span class="py-bi">isinstance</span>(code, <span class="py-bi">bool</span>) <span class="py-kw">or</span> code &lt; <span class="py-num">1</span> <span class="py-kw">or</span> code &gt; max_code:
+        <span class="py-kw">raise</span> <span class="py-bi">ValueError</span>(<span class="py-str">f"Código fora de [1, {max_code}]: {code!r}"</span>)
     rem = code - <span class="py-num">1</span>
     chars: <span class="py-bi">list</span>[<span class="py-bi">str</span>] = []
     <span class="py-kw">for</span> _ <span class="py-kw">in</span> <span class="py-bi">range</span>(length):
@@ -982,7 +1474,7 @@ V_MAP = {aa: idx <span class="py-kw">for</span> idx, aa <span class="py-kw">in</
     <span class="py-kw">return</span> dist_matrix, z_matrix</pre>
         </div>
 
-        <h3>Exemplo de Execução (Produção <code>v = 600</code> vs. Paridade <code>v = 8</code>)</h3>
+        <h4>Exemplo de Execução (Produção <code>v = 600</code> vs. Paridade <code>v = 8</code>)</h4>
         <div class="code-card">
           <div class="code-card-head">
             <span class="code-title">Uso prático do pipeline (não executado durante leitura estática)</span>
@@ -991,7 +1483,7 @@ V_MAP = {aa: idx <span class="py-kw">for</span> idx, aa <span class="py-kw">in</
               <button type="button" class="copy-btn" data-copy-target="py-usage">Copiar código</button>
             </span>
           </div>
-          <pre id="py-usage"><span class="py-com"># 1. Em produção real (v=600, ~2-3 GB de RAM na SVD), gere e salve R_s em disco uma única vez:</span>
+          <pre id="py-usage"><span class="py-com"># 1. Em produção real (v=600, ~2–3 GiB de RAM na SVD), gere e salve R_s em disco uma única vez:</span>
 r_prod = build_srb(u=<span class="py-num">160_000</span>, v=<span class="py-num">600</span>, seed=<span class="py-num">42</span>, save_path=<span class="py-str">"srb_600.npy"</span>)
 <span class="py-com"># Em execuções futuras, basta carregar instantaneamente: r_prod = np.load("srb_600.npy")</span>
 
@@ -1011,30 +1503,15 @@ dist_matrix, z_upgma = cluster_upgma(w_s)</pre>
         <div class="callout math-card" style="background: #f5f3ff; border-color: #c4b5fd;">
           <span class="callout-title">Nota Matemática · Estabilidade de <code>M_r</code> em Espaço Logarítmico</span>
           Se você quiser implementar a variante teórica reversível <code>M_r</code> (Eq. 6–8) sem causar <em>overflow</em> ao multiplicar números primos, troque o produto por soma de logaritmos naturais:
-          <div style="margin: 0.65rem 0;">
-            <span class="math-eq">
-              <span class="math-var">M<sub>r</sub></span>(<span class="math-var">x</span>, <span class="math-var">y</span>) = exp
-              <span style="font-size: 1.25em;">(</span>
-              <span class="math-frac">
-                <span class="num">ε<sub>primo</sub></span>
-                <span class="den">λ</span>
-              </span>
-              <span class="math-sum">
-                <span class="sym">∑</span>
-                <span class="lower">m ∈ J</span>
-              </span>
-              ln <span class="math-var">P<sub>m</sub></span>
-              <span style="font-size: 1.25em;">)</span>
-            </span>
-          </div>
-          onde <strong>J</strong> é o conjunto dos índices de posição onde a palavra ocorre no proteoma, <strong>λ = |J|</strong> é a quantidade total de ocorrências daquela palavra e <code>P_m</code> é o <em>m</em>-ésimo primo. <strong>Ressalva prática:</strong> como um <code>Float64</code> guarda exatamente 53 bits de mantissa, qualquer produto de primos acima de <code>2⁵³</code> perde a reversibilidade exata por fatoração única — razão pela qual o binário <code>M_b</code> domina aplicações reais.
+          <div style="margin: 0.65rem 0;" data-tex-block="M_r(x, y) = \begin{cases} \exp\!\left( \dfrac{\varepsilon_{\text{primo}}}{\lambda} \displaystyle\sum_{m \in J} \ln P_m \right), &amp; J \neq \emptyset \\ 0, &amp; J = \emptyset \end{cases}">M_r(x, y) = exp( (eps_primo / lambda) · soma, para m em J, de ln P_m ) se J ≠ ∅; 0 caso contrário</div>
+          onde <strong>J</strong> é o conjunto dos índices de posição onde a palavra ocorre no proteoma, <strong>λ = |J|</strong> é a quantidade total de ocorrências daquela palavra e <code>P_m</code> é o <em>m</em>-ésimo primo. <strong>Ressalva prática:</strong> como um <code>Float64</code> guarda exatamente 53 bits de mantissa, inteiros acima de <code>2⁵³</code> deixam de ser garantidamente exatos em <code>Float64</code>, de modo que qualquer produto de primos acima desse valor perde a reversibilidade exata por fatoração única — razão pela qual o binário <code>M_b</code> domina aplicações reais.
         </div>
       </section>
 
       <!-- #quadro-llm -->
       <section id="quadro-llm" class="chapter-card" tabindex="-1">
         <span class="chapter-badge coral">Quadro Comparativo de Fronteira</span>
-        <h2>O SWeeP pode substituir embeddings de LLMs (Qwen / GPT / ESM-2)?</h2>
+        <h3>O SWeeP pode substituir embeddings de LLMs (Qwen / GPT / ESM-2)?</h3>
         <p>
           <strong>Resposta curta: não.</strong> Embora tanto o SWeeP quanto um Modelo de Linguagem (<code>LLM</code> como Qwen/GPT ou Modelo de Linguagem de Proteínas <code>pLM</code> como ESM-2) produzam "vetores numéricos compactos" (<em>embeddings</em>), eles resolvem problemas computacionais fundamentalmente opostos.
         </p>
@@ -1078,6 +1555,7 @@ dist_matrix, z_upgma = cluster_upgma(w_s)</pre>
             </tbody>
           </table>
         </div>
+      </section>
       </section>
     </main>
   </div>

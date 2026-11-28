@@ -1,368 +1,491 @@
-# SWeeP Interactive Book — Documento de Design
+# SWeeP Interactive Book — Documento de Design (v2)
 
 *   **Author:** Jackson Diógenes Neves Mourão
 *   **Status:** Proposed
-*   **Date:** 2026-11-27
+*   **Date:** 2026-11-28
 
 --------------------------------------------------------------------------------
 
 ## Overview
 
-O **SWeeP Interactive Book** (*Spaced Words Projection Interactive Book*) é um livro didático interativo em página única (HTML, CSS e JavaScript puro) projetado para estudo individual em desktop, funcionando 100% offline via abertura direta do arquivo pelo protocolo `file://`, sem servidor local, sem bibliotecas externas e sem `node_modules`. O projeto será construído em um repositório independente (`/home/rasert/workspace/sweep-interactive-book`) para tornar acessível o algoritmo do artigo *SWeeP: representing large biological sequences datasets in compact vectors* (De Pierri et al., *Scientific Reports* 10:91, 2020, DOI `10.1038/s41598-019-55627-4`).
+O **SWeeP Interactive Book** (v2) evolui o guia em página única (`/home/rasert/workspace/sweep-interactive-book`) de um glossário de 13 perguntas isoladas para uma jornada contínua de **5 Estágios** voltada ao *onboarding* científico de alunos e pesquisadores iniciantes em Bioinformática e Inteligência Artificial na **UFPR** (*Universidade Federal do Paraná*).
 
-O livro atende um leitor que parte apenas de matemática básica e aprende por meio de visualizações passo a passo, conduzindo-o em duas metades sequenciais até que seja capaz de ler todas as equações do artigo original, explicar o método e implementá-lo em Python:
+O livro ensina o algoritmo **SWeeP** (*Spaced Words Projection*, De Pierri et al., *Scientific Reports* 10:91, 2020) de forma autossuficiente — dispensando a leitura alternada do artigo original — acoplando nivelamento matemático sob demanda antes de cada metade do método, todas as Equações 1–9 com notação desambiguada, sequenciamento causal correto entre árvore **UPGMA** (*Unweighted Pair Group Method with Arithmetic Mean*) e o simulador, além de critérios práticos de parametrização e diagnóstico de falhas.
 
-1.  **Metade 1 — Intuição Biológica, Geometria Visual e Laboratórios Interativos:** Reorganiza os 13 conceitos-chave que bloqueiam a leitura do artigo (`#d01`–`#d13`) em uma cadeia causal de 4 atos, partindo de arquivos de sequências de proteínas (*multiFASTA*) até a reconstrução de uma árvore filogenética. Combina ilustrações vetoriais em SVG inline com dois módulos interativos controlados manualmente: um **Laboratório Interativo de Alta Dimensão** (para construir intuição sobre vetores ortogonais e o Lema de Johnson-Lindenstrauss, `JL`) e um **Simulador SWeeP Passo a Passo** no estilo *StatQuest* (explicações visuais incrementais sobre exemplos numéricos reduzidos) operando sobre 4 casos curados fixos.
-2.  **Metade 2 — Implementação em Python e Quadro de Fronteira com LLMs:** Traduz o fluxo validado na Metade 1 para Python 3 com `numpy` e `scipy`, parametrizado para operar tanto na escala de produção ($600$ dimensões) quanto na escala compacta dos 4 casos curados ($v_{\text{sim}} = 8$), e encerra com um quadro comparativo curto diferenciando vetores SWeeP de representações contextuais de Modelos de Linguagem (*Large Language Models* — `LLMs`, como Qwen e GPT) e Modelos de Linguagem de Proteínas (*Protein Language Models* — `pLMs`, como ESM-2).
+Em relação à v1, a versão v2 altera o projeto em quatro eixos:
+
+1.  **Distribuição estática dupla e tipografia científica offline:** Mantém abertura direta em protocolo `file://` (sem servidor e sem *flags* permissivas de acesso a arquivos) e publicação pública via **GitHub Pages**, adotando **KaTeX** empacotado localmente com fontes embutidas no CSS estático e layout responsivo abaixo de `1024px`.
+2.  **Jornada pedagógica em 5 Estágios:** Separa primitivas matemáticas genéricas (`#nivelamento-aritmetico` e `#nivelamento-geometrico`) das etapas do SWeeP, reposiciona `#d13` antes de `#sim-sweep`, promove `#lab-jl` a capítulo próprio e acrescenta `#guia-pratico` e `#diagnostico-falhas` no Estágio 5.
+3.  **Extensões limitadas com rigor matemático:** Preserva integralmente os casos curados `SeqA..SeqD` ($v_{\text{sim}} = 8$) e adiciona uma calculadora analítica $O(1)$ de máscara/saturação (`#ext-mascara`) e um controle de peso posicional $\varepsilon_{\text{primo}} \in [0, 1]$ (`#ext-mr-epsilon`) isolado do dendrograma principal.
+4.  **Verificação determinística multicamadas anti-alucinação:** Combina provas formais em **Lean 4 puro** (sem Mathlib4) para identidades discretas e limites numéricos exatos, testes unitários em Node, auditoria de paridade Python–JS, auditoria visual `CDP` sem mascaramento de **CORS** (*Cross-Origin Resource Sharing*) e orquestração **TDD** em 4 ondas (**Red $\to$ Green $\to$ Critic $\to$ Audit**) usando **StrykerJS** isolado em ferramentas de desenvolvimento.
+
+--------------------------------------------------------------------------------
 
 ## The Problem
 
-Ler e implementar o algoritmo SWeeP a partir do artigo original apresenta cinco barreiras concretas para um estudante com base apenas em matemática elementar:
+Embora a v1 já ofereça o simulador em $8$ dimensões, o Laboratório JL e blocos Python auditados, cinco lacunas impedem seu uso como material único de formação para iniciantes em laboratório:
 
-1.  **Cadeia de pré-requisitos não linearizada:** O artigo pressupõe domínio simultâneo de termos de bioinformática (*multiFASTA*, alinhamento de sequências, baixa identidade, matrizes de substituição chamadas de *replacement arrays*, *k-mers*, árvores filogenéticas) e de álgebra linear e teoria dos números (base vigesimal, Teorema Fundamental da Aritmética, vetores ortogonais, base aleatória quase-ortonormal, Decomposição em Valores Singulares — `SVD`, e Lema de Johnson-Lindenstrauss). Sem ordenação causal progressiva, o leitor tenta compreender a projeção antes de entender por que ela existe.
-2.  **Contra-intuição geométrica da alta dimensão:** No espaço 2D ou 3D cotidiano, vetores aleatórios raramente são perpendiculares e projeções planas distorcem distâncias. Em centenas ou milhares de dimensões, vetores sorteados sob distribuição normal padrão $\mathcal{N}(0, 1)$ concentram-se perto de $90^\circ$, e projeções aleatórias para $v$ dimensões preservam distâncias relativas dentro de uma banda controlada conforme $v$ cresce. Um único simulador em dimensão baixa sobre poucos peptídeos não revela esses dois efeitos, exigindo um laboratório dedicado de variação dimensional.
-3.  **Erratas e armadilhas notacionais no artigo publicado:** O PDF original ([s41598-019-55627-4-sweep-ufpr.pdf](file:///home/rasert/workspace/SecondBrain/_anexos/s41598-019-55627-4-sweep-ufpr.pdf), implementado originalmente em `MATLAB`) contém obstáculos que travam a leitura e induzem erros de código:
-    *   **Equação 3 (p. 3):** imprime $V(S_q - 1)$ em vez de $(V(S_q) - 1)$, embora o exemplo numérico seguinte ($f(\text{ML}) = 213$) comprove a segunda forma, usando mapeamento `V` não alfabético (1 a 20), indexação *1-based* e ordenação *little-endian* ($20^0$ no primeiro resíduo).
-    *   **Grafia e papel da SVD (p. 4):** grafa *Single Value Decomposition* (em vez de *Singular Value Decomposition*), chama a matriz aleatória $B$ ($u \times v$) de "vetor aleatório" e aplica SVD econômica sobre $B$ para gerar a base ortonormal $R_s = U$ — não sobre os dados $W$.
-    *   **Notação de $\varepsilon$, estabilidade de $M_r$ e correlação $r = 0{,}98$ (pp. 3 e 9):** o artigo usa $\varepsilon$ nas Eq. 6–8 para o expoente de primos na matriz reversível $M_r$ (aqui designado $\varepsilon_{\text{primo}}$), criando conflito visual quando combinado à notação padrão $\varepsilon_{\text{JL}}$ do Lema de JL; omite que o produto direto de primos estoura `Float64`; e relata $r = 0{,}98$ ($p < 0{,}01$) entre matrizes de distâncias obtidas de $W_s$ ($600$ dimensões) e $W$ ($160.000$ dimensões), não entre a matriz binária $M_b$ e $M_r$.
-    *   **Fronteiras de concatenação (p. 2):** exige ignorar delimitadores entre proteínas de um *multiFASTA* e descartar janelas que contenham resíduos não-canônicos (`X`, `B`, `Z`, `*`).
-4.  **Abismo de escala entre didática e produção:** No SWeeP com máscara `11011` (que seleciona 2 resíduos antes e 2 resíduos depois de uma posição central ignorada, gerando $20^2 = 400$ pares possíveis em cada bloco), a matriz $M$ tem $400 \times 400 = 160.000$ entradas e a matriz aleatória $B$ de $160.000 \times 600$ exige $\approx 768\text{ MB}$ apenas para armazenamento em `Float64` (e $\approx 2\text{–}3\text{ GB}$ de RAM durante a SVD), inviabilizando executar essa escala ao vivo no navegador ou inspecionar vetores de 600 posições em um tutorial visual.
-5.  **Restrições de execução 100% offline via `file://`:** Navegadores modernos bloqueiam `fetch()`, `<script type="module">`, Web Workers externos e frequentemente rejeitam `navigator.clipboard.writeText()` sob origem `null` (`file://`), exigindo arquitetura estática sem servidor nem `node_modules`, aliada à verificação automatizada de paridade matemática e integridade visual.
+1.  **Dependência do artigo original:** A v1 destaca apenas a Equação 3 e apresenta a matriz reversível $M_r$ em espaço logarítmico apenas ao final da página, omitindo as Equações 1, 2, 4, 5 e 6–8 (média geométrica de primos), a derivação da inversa $f^{-1}$, a invariância à permutação de $V_{\text{MAP}}$, máscaras arbitrárias $(\alpha, \beta, \gamma)$, adaptação para DNA/RNA e a lei de escala do Lema de **Johnson–Lindenstrauss (JL)**. O iniciante continua obrigado a alternar entre o livro e o PDF original.
+2.  **Ausência de nivelamento matemático e computacional sob demanda:** O material atual introduz fórmulas posicional-vigesimais, produtos de primos em `Float64` e projeções ortonormais pressupondo domínio prévio de somatório ($\sum$), produtório ($\prod$), notação assintótica ($O(\cdot)$), base numérica *little-endian*, expoentes fracionários, média geométrica, logaritmos, precisão de mantissa de 53 bits, ortonormalidade ($R_s^T R_s = I_v$), soma seletiva de linhas em produto matriz-vetor e relação entre diferença simétrica de conjuntos e distância euclidiana.
+3.  **Ordem causal invertida e inconsistências estruturais:** O simulador (`#sim-sweep`) executa fusões UPGMA nos passos 10–12 antes de `#d13` explicar o conceito de árvore filogenética e UPGMA; banners e capítulos dividem o mesmo nível de título `<h2>`, o simulador salta níveis de título e o layout quebra abaixo de `1024px`.
+4.  **Falta de orientação prática de laboratório:** Um novo pesquisador não encontra critérios derivados das equações para escolher $(\alpha, \beta, \gamma)$ e $v$ em datasets novos, nem uma referência direta para diagnosticar causas comuns de degradação: saturação da matriz binária $M_b$, proteínas menores que a janela $k$, viés por disparidade de tamanho entre proteomas, troca de $V_{\text{MAP}}$ ou $R_s$, ordem coluna-primeiro vs. linha-primeiro e falha de binarização de matrizes esparsas em Python.
+5.  **Risco de deriva factual e alucinação sem prova formal:** Manter texto didático, fórmulas matemáticas, motores JS e blocos Python consistentes apenas por exemplos pontuais não impede deslizes dedutivos nem suítes de teste permissivas que deixam mutantes sobreviver.
+
+--------------------------------------------------------------------------------
 
 ## Goals
 
-*   **G1 — Domínio conceitual progressivo:** Conduzir um leitor com base em matemática básica pelos 13 conceitos (`#d01`–`#d13`) e pelos 4 alertas factuais do artigo SWeeP, permitindo ler o artigo sem travar e explicar o algoritmo ponta a ponta.
-*   **G2 — Execução 100% offline em desktop (`file://`):** Garantir abertura direta de `index.html` no navegador em resoluções desktop ($\ge 1024\text{ px}$), sem servidor local, sem CDN, sem dependências remotas, sem `node_modules` e sem depender de `localStorage`.
-*   **G3 — Renderização vetorial e controles manuais:** Entregar toda a parte gráfica exclusivamente em SVG inline (sem `<canvas>`), sem animações em loop contínuo obrigatório, utilizando alternância declarativa de estados em diagramas pontuais (`#d01`, `#d08`, `#d11`), controles paramétricos contínuos no Laboratório JL e controles discretos passo a passo (`Passo anterior`, `Próximo passo`, `Reproduzir/Pausar`, `Reiniciar`, seletores) no Simulador SWeeP.
-*   **G4 — Dois módulos interativos com motores UMD puros:** Isolar a lógica matemática em exatamente dois módulos no padrão *Universal Module Definition* (`UMD`, permitindo carregamento clássico em `file://` e importação direta em `Node >= 22.4`): `jl-lab-engine.js` e `sweep-engine.js` (com agrupamento UPGMA integrado).
-*   **G5 — Código Python idiomático e paridade verificada:** Fornecer na Metade 2 blocos progressivos em Python (`numpy` e `scipy.sparse`) com botão de cópia funcional em `file://` e validar por script obrigatório (`verify_parity.py`) que os blocos Python exibidos no HTML (parametrizados em $v_{\text{sim}} = 8$, mantendo `v = 600` documentado para produção) produzem os mesmos vetores projetados $W_s$, distâncias e alturas UPGMA dos 4 casos curados do motor JS.
-*   **G6 — Verificação automatizada completa sem dependências npm:** Aprovar todos os testes unitários (`node --test`), checagem de paridade Python–JS e auditoria headless via *Chrome DevTools Protocol* (`CDP`, em `tests/visual-check.mjs`) nos viewports `1024×768`, `1280×720`, `1440×900` e `1920×1080` com zero requisições externas, zero erros de console, zero overflow horizontal e zero textos SVG fora do `viewBox`.
+*   **G1 — Autossuficiência científica para *onboarding*:** Cobrir todas as Equações 1–9 de De Pierri et al. (2020), derivações intuitivas, notação desambiguada e os 4 alertas de erratas e armadilhas de implementação (Alertas #1–#4), eliminando a necessidade de consultar o artigo original.
+*   **G2 — Jornada contínua em 5 Estágios com zero regressão:** Reorganizar o fluxo em 5 Estágios (`#stage-1..#stage-5`, hierarquia contínua de títulos `h1` até `h5` e 19 links na navegação lateral encerrando em `#quadro-llm`), mantendo os módulos de nivelamento restritos a primitivas genéricas e preservando integralmente os conceitos `#d01`–`#d13`, alternadores de estado e blocos Python executáveis.
+*   **G3 — Simulador unificado limitado com extensões determinísticas:** Posicionar `#d13` antes de `#sim-sweep`, manter a paridade dos 4 proteomas curados `SeqA..SeqD` ($v_{\text{sim}} = 8$), adicionar atalhos de fase e dois cenários contrastantes no Lab JL, além da calculadora analítica `#ext-mascara` ($O(1)$ com *baselines* por alfabeto em **IEC** `MiB`/`GiB`) e do painel `#ext-mr-epsilon` para peso posicional.
+*   **G4 — Parametrização operacional e diagnóstico de falhas:** Entregar `#guia-pratico` (escolha de máscara, $v$, reuso de base fixa e panorama de consumidores como Neighbor-Joining, Ward, PCA e SVM) e `#diagnostico-falhas` (tabela *Sintoma $\to$ Causa Raiz $\to$ Correção* vinculada aos Alertas #1–#4).
+*   **G5 — Publicação estática dual (`file://` sem *flags* + GitHub Pages):** Empacotar KaTeX localmente com fontes embutidas no CSS para funcionar em `file://` sem argumentos permissivos, habilitar publicação direta no GitHub Pages e suportar telas estreitas (`< 1024px`) sem alterar o comportamento desktop.
+*   **G6 — Harness determinístico anti-alucinação e execução TDD:** Combinar provas em Lean 4 puro, testes unitários em Node, paridade Python–JS, auditoria visual headless e execução por TDD em 4 ondas (**Red $\to$ Green $\to$ Critic $\to$ Audit**) com testes de mutação.
+
+--------------------------------------------------------------------------------
 
 ## Non-Goals
 
-*   Upload, edição livre ou parsing interativo de arquivos *multiFASTA* arbitrários fornecidos pelo usuário no navegador.
-*   Execução de código Python dentro do navegador (sem Pyodide, WebAssembly ou backend local).
-*   Suporte responsivo para smartphones/tablets ou formato de apresentação de slides 16:9 com passador USB.
-*   Implementação, treinamento ou benchmark empírico comparando ou substituindo embeddings de LLMs (Qwen/GPT) ou pLMs (ESM-2) por SWeeP; a comparação restringe-se a um quadro conceitual curto de fronteira.
-*   Uso de bibliotecas externas, gerenciadores de pacotes (`npm install` / `node_modules`), bundlers, fontes remotas ou renderização matemática via KaTeX/MathJax.
+*(Mantêm-se explicitamente fora de escopo nesta versão os itens abaixo, mesmo com a adoção local de KaTeX offline e layout responsivo `< 1024px`).*
+
+*   Reprodução dos dois estudos de caso empíricos completos do artigo (8.426 proteomas mitocondriais e 10.324 proteomas bacterianos) como datasets carregados no navegador.
+*   Extensões de pesquisa aberta (métricas alternativas como similaridade de cosseno/índice de Jaccard, ponderações além de $M_b$ e $M_r$, ou benchmarks em domínios não-biológicos), mantidas no backlog em `## Future Improvements`.
+*   Execução de Python no navegador (Pyodide/WebAssembly), upload ou parsing livre de arquivos `multiFASTA` do usuário, projeção arbitrária por $R_s$ ou execução ao vivo de SVD $160.000 \times 600$, PCA ou SVM em JavaScript.
+*   Introdução de bundlers (`Vite`, `Astro`), frameworks JS, CDNs, fontes remotas externas, `<canvas>` ou entrega de ferramentas de desenvolvimento ao runtime estático do navegador.
+*   Formalização em Lean 4 com Mathlib4 completa para teoremas analíticos/probabilísticos contínuos (prova probabilística completa do Lema JL, existência da SVD real contínua, aproximação contínua de *balls-into-bins* e correlação empírica $r_{\text{Pearson}} = 0{,}98$), cobertos por verificação numérica, paridade e mutação.
+
+--------------------------------------------------------------------------------
 
 ## Open Questions
 
-Nenhuma questão arquitetural em aberto. As três definições pendentes da etapa de ideação — parâmetros do simulador (`Q1`: $v_{\text{sim}} = 8$ e `seed = 42`), definição literal dos 4 casos curados e visualização da fusão de distância zero no dendrograma (`Q2`), e convenção explícita de linha/coluna `(X, Y)` sob `order='F'` mais índice interno $j$ na Eq. 3 (`Q3`) — foram fechadas na seção `Technical Plan (Architecture)` abaixo.
+Nenhuma questão arquitetural permanece em aberto:
+
+*   **`Q1` (Fechada — Testes de Mutação):** Adotado **StrykerJS** restrito a dependências de desenvolvimento locais para a onda `Audit`, isolado fora do runtime estático do navegador e excluído do controle de versão e da publicação. A formalização matemática discreta permanece em **Lean 4 puro** (sem Mathlib4).
+
+--------------------------------------------------------------------------------
 
 ## Critical User Journeys (CUJs)
 
-### CUJ 1: Estudo sequencial dos 4 Atos e erratas do artigo em `file://`
+### CUJ 1: Estudo progressivo em 5 Estágios (offline em `file://` ou via GitHub Pages)
 
-*   **Given:** O leitor abre `index.html` diretamente no navegador desktop via protocolo `file://` (resolução $\ge 1024\text{ px}$), sem conexão à internet e sem servidor local.
-*   **When:** O leitor percorre a Metade 1 usando a rolagem vertical ou o sumário lateral fixo, inspeciona os 13 conceitos (`#d01`–`#d13`), lê os 4 quadros de alerta do artigo original e aciona as alternâncias declarativas pontuais em `#d01`, `#d08` e `#d11`.
-*   **Then:** A barra de progresso e o destaque do sumário acompanham a posição até o último capítulo (`#quadro-llm`); todas as fórmulas e SVGs renderizam nítidos sem requisições externas nem overflow horizontal; e os estados declarativos alternam sem loops automáticos contínuos.
+*   **Given:** O aluno abre o livro diretamente em `file://` sem *flags* permissivas de acesso a arquivos (em desktop ou tela estreita) ou acessa o site publicado via GitHub Pages sem instalar dependências.
+*   **When:** Navega do Estágio 1 ao Estágio 5 pela rolagem ou pelo índice lateral, percorrendo os nivelamentos genéricos, as Equações 1–9 e os Alertas #1–#4.
+*   **Then:** As fórmulas renderizam localmente em KaTeX sem requisições externas nem erro de fontes; a barra de progresso e o destaque lateral acompanham a posição sem saltos de janela em telas estreitas; e diagramas e equações mantêm contenção sem overflow horizontal.
 
-### CUJ 2: Construção da intuição de alta dimensão no Laboratório JL
+### CUJ 2: Construção de intuição no Laboratório de Alta Dimensão (`#lab-jl`)
 
-*   **Given:** O leitor chega ao Ato III (`#d09`, `#d10`, `#d12`), com o **Laboratório Interativo de Alta Dimensão** inicializado nos valores padrão determinísticos.
-*   **When:** O leitor aumenta a dimensão original $u$ ($3 \dots 500$), ajusta a dimensão alvo $v$ ($2 \dots \min(48, u - 1)$), varia o número de vetores $N$ ($6 \dots 30$) e a tolerância $\varepsilon_{\text{JL}}$ ($0{,}05 \dots 0{,}50$), e inspeciona a ortonormalidade $Q^T Q = I_v$ obtida por Gram-Schmidt Modificado sobre amostras $\mathcal{N}(0, 1)$.
-*   **Then:** O histograma SVG de ângulos concentra-se visivelmente em torno de $90^\circ$ conforme $u$ cresce, e o gráfico de distorção exibe as razões de distâncias compensadas por $\sqrt{u/v}$ concentrando-se dentro da banda $[1 - \varepsilon_{\text{JL}}, 1 + \varepsilon_{\text{JL}}]$ conforme $v$ aumenta (com explicação clara de que bandas estreitas $\varepsilon_{\text{JL}} \le 0{,}15$ requerem $v > 48$ para cobertura quase total).
+*   **Given:** No Estágio 3, após `#nivelamento-geometrico` e os conceitos `#d09`–`#d12`, o leitor alcança o capítulo `#lab-jl` inicializado nos parâmetros padrão (`u=200, v=24, N=20, eps=0.25`).
+*   **When:** Ajusta os deslizadores de $(u, v, N, \varepsilon_{\text{JL}})$, aciona os cenários contrastantes `(200, 4)` e `(500, 48)` ou restaura os valores iniciais.
+*   **Then:** O limite dependente $v < u$ atualiza-se de forma síncrona sem perdas ou corridas de atualização, preservando $N$ e $\varepsilon_{\text{JL}}$ nos cenários rápidos, enquanto histograma angular, desvio de ortonormalidade $\lVert Q^T Q - I_v \rVert_{\max}$ e fração na banda JL são atualizados em SVG.
 
-### CUJ 3: Execução passo a passo do Simulador SWeeP sobre os 4 casos curados
+### CUJ 3: Árvore UPGMA (`#d13`), Simulador Unificado (`#sim-sweep`) e Extensões Limitadas
 
-*   **Given:** O leitor avança para o **Simulador SWeeP Passo a Passo** (conectando `#d07` no Ato II até `#d13` no Ato IV) no estado inicial (`passo 0`).
-*   **When:** O leitor seleciona cada um dos 4 casos curados (`Seq A`, `Seq B`, `Seq C`, `Seq D`) ou navega pelos controles manuais (`Passo anterior`, `Próximo passo`, `Reproduzir/Pausar`, `Reiniciar`), comparando a máscara `11011` frente a `11111`, clicando em células ativas $(X, Y)$ do mapa esparso de $M_b$ para decodificar os dipéptidos via $f^{-1}$, acompanhando a projeção $W_s = W \cdot R_s$ e observando a matriz de distâncias $4 \times 4$ e o dendrograma UPGMA.
-*   **Then:** Cada transição atualiza sincronamente a leitura textual e os SVGs, evidenciando maior preservação de janelas em `Seq B` sob `11011`, distância zero entre `Seq A` e `Seq C` (invariância à ordem gênica) e separação clara frente ao *outgroup* `Seq D` no dendrograma UPGMA.
+*   **Given:** No Estágio 4, o leitor compreende primeiro árvores filogenéticas e UPGMA em `#d13` e inicia o simulador em `passo 0` sobre os 4 proteomas curados (`SeqA`, referência; `SeqB`, substituição pontual `A -> E` que cai no *gap* da primeira janela e desloca duas janelas subsequentes; `SeqC`, mesmos peptídeos de `SeqA` em sintenia invertida; `SeqD`, *outgroup* distante). Os passos `0..12` percorrem construção das janelas (`0–5`), vetor binário $W$ (`6`), projeção compacta $W_s$ (`7`), distâncias/árvore inicial (`8–9`) e fusões UPGMA (`10–12`).
+*   **When:** Percorre os passos `0..12`, aciona saltos diretos para os marcos (`0, 6, 7, 8, 9, 10`) e explora a subseção tabulada (`#ext-mascara` e `#ext-mr-epsilon`).
+*   **Then:** No simulador principal, as distâncias no espaço binário $W$ e a projeção na base compacta permanecem exatas (acompanhando sempre uma coordenada ativa do caso visualizado); em `#ext-mascara`, calcula saturação $1 - e^{-n_{\text{janelas}}/u}$ e memória em $O(1)$ sem projeção arbitrária; em `#ext-mr-epsilon`, observa a perda de invariância à sintenia ($d(W_{s,\text{SeqA}}, W_{s,\text{SeqC}}) > 0$ quando $\varepsilon_{\text{primo}} > 0$) em painel numérico próprio sem alterar o dendrograma principal.
 
-### CUJ 4: Transição para a Metade 2 (Python + Fronteira com LLMs)
+### CUJ 4: Uso prático em laboratório, Python verificado e fronteira LLM (Estágio 5)
 
-*   **Given:** O leitor concluiu a Metade 1 e alcança a Metade 2 no mesmo documento.
-*   **When:** O leitor lê os blocos progressivos do pipeline Python (`numpy` e `scipy`), aciona o botão de cópia de um bloco de código sob `file://` e consulta o quadro curto de fronteira comparando SWeeP com embeddings contextuais de LLMs/pLMs.
-*   **Then:** O botão de cópia transfere o código via mecanismo compatível com origem `null` (`file://`) exibindo confirmação visual, o texto explica os parâmetros `v = 600` (produção) e `v = 8` (paridade), e o quadro de fronteira delimita objetivamente quando o SWeeP não substitui atenção contextual de LLMs.
+*   **Given:** O leitor concluiu os simuladores e deseja parametrizar e rodar o SWeeP em Python no dia a dia.
+*   **When:** Consulta `#guia-pratico`, `#diagnostico-falhas`, copia os 5 blocos modulares de implementação Python em `#metade-2-python` (parsing `multiFASTA`, codificação/inversa e janelas `11011`, esparsificação $M_b/W$, base ortonormal por SVD e projeção + clustering UPGMA) e lê `#quadro-llm`.
+*   **Then:** Identifica critérios de escolha de máscara e $v$ (como o padrão produtivo $v = 600$) e modos comuns de falha, copia código com sucesso offline em `file://` e vê o menu lateral destacar `#quadro-llm` como última entrada.
 
-### CUJ 5: Verificação automatizada offline pré-estudo / pré-commit
+### CUJ 5: Auditoria determinística formal, paridade numérica, mutação e verificação visual
 
-*   **Given:** O repositório `/home/rasert/workspace/sweep-interactive-book` está em ambiente Linux com `Node >= 22.4`, Python 3 (`numpy`, `scipy` ou `uv`) e Chrome/Chromium local, sem `node_modules`.
-*   **When:** Executam-se os testes unitários em Node (`npm test`), o verificador de paridade (`python3 verify_parity.py`) e o harness visual CDP (`npm run test:visual`).
-*   **Then:** Todos os invariantes matemáticos dos motores UMD passam; o código Python extraído de `index.html` (`v = 8`) coincide com o motor JS dentro da tolerância `<= 1e-6`; e o harness CDP aprova os 4 viewports desktop via `file://` com zero requisições externas, zero erros de console, zero overflow horizontal, zero textos SVG fora do `viewBox` e sucesso nos testes de interação e cópia.
+*   **Given:** Um mantenedor ou agente auditor executa as suítes de verificação após concluir o ciclo TDD (**Red $\to$ Green $\to$ Critic $\to$ Audit**).
+*   **When:** Executa a auditoria formal Lean 4, a suíte unitária em Node, a paridade Python–JS, a análise de mutação e a inspeção visual headless em `file://`.
+*   **Then:** O kernel Lean 4 valida os 11 teoremas sem falhas nem contraexemplos rejeitados; Node e Python concordam dentro de tolerância `1e-6` (incluindo validações negativas simétricas e projeção ponderada $M_r$); a suíte de mutação atinge o patamar exigido; e a inspeção visual aprova a abertura real em `file://` sem *flags* permissivas em viewports desktop e estreitos.
+
+--------------------------------------------------------------------------------
 
 ## Technical Plan (Architecture)
 
-### 1. Cadeia Causal dos 13 Conceitos (`#d01`–`#d13`), Definições e 4 Alertas
+### 1. Topologia de Arquivos e Isolamento de Três Zonas
 
-Para manter autocontenção completa sem depender de documentos externos, a Metade 1 organiza os 13 conceitos em **4 Atos Causais** progressivos:
-
-| ID | Ato | Conceito | Papel na Cadeia Causal e Vínculo com o Livro |
-| :--- | :--- | :--- | :--- |
-| `#d01` | Ato I | `multiFASTA file` | Arquivo textual com múltiplas sequências proteicas separadas por linhas de cabeçalho `>`; representa um *proteoma* (conjunto de proteínas de um organismo). Possui alternância declarativa destacando cabeçalhos, cadeias e barreiras entre proteínas. |
-| `#d02` | Ato I | `alinhar dataset` | Comparação letra a letra inserindo lacunas (*gaps*), cujo custo par-a-par cresce de forma quadrática com o número de proteomas. |
-| `#d03` | Ato I | `alignment-based heuristics` | Atalhos computacionais (como BLAST e Clustal) para acelerar o alinhamento exato, que ainda esbarram em gargalos de tempo e RAM em milhares de proteomas completos. |
-| `#d04` | Ato I | `low sequence identity` | Faixa evolutiva em que proteínas homólogas retêm poucas letras idênticas na mesma posição (*twilight zone*), prejudicando alinhamentos literais. |
-| `#d05` | Ato I | `replacement arrays` | Termo do artigo (p. 1, ref. 5) para **matrizes de substituição** (BLOSUM/PAM) que pontuam trocas de aminoácidos no alinhamento clássico e introduzem viés quando a identidade é baixa. |
-| `#d06` | Ato I | `alignment vs alignment-free` | Transição da comparação posicional letra-a-letra para assinaturas vetoriais globais independentes da ordem dos genes no genoma (*sintenia*). |
-| `#d07` | Ato II | `k-mers` e *spaced words* | Janelas deslizantes de comprimento $k$: contíguas (`11111`) vs. espaçadas (`11011`, onde `0` ignora mutações pontuais no centro) combinadas à indexação em base 20 ($f$). Vinculado às etapas iniciais do Simulador SWeeP. |
-| `#d08` | Ato II | `unique factorization theorem` | Teorema Fundamental da Aritmética aplicado na matriz reversível $M_r$ (produto de primos $P_m$ com expoente $\varepsilon_{\text{primo}}$ preservando posições) vs. matriz binária $M_b$ (0/1, adotada na prática). Possui alternância declarativa ilustrativa com inteiros exatos curtos. |
-| `#d09` | Ato III | `orthogonal vectors` | Produto escalar zero ($90^\circ$) como independência geométrica; em centenas de dimensões, vetores amostrados de $\mathcal{N}(0,1)$ concentram-se naturalmente perto de $90^\circ$ (explorado no Laboratório JL). |
-| `#d10` | Ato III | `randomly oriented quasi-orthonormal base` | Construção da base de projeção $R_s$ (*SRB — SWeeP Random Base*), distinguindo vetores aleatórios *quase* ortogonais ($\langle b_i, b_j \rangle \approx 0$) de colunas ortonormais ($R_s^T R_s = I_v$) obtidas por fatoração (explorado no Laboratório JL). |
-| `#d11` | Ato III | `Singular Value Decomposition` | Decomposição `SVD` ($A = U \Sigma V^T$) visualizada em 3 passos declarativos (rotação, escala, rotação) e recorte econômico (*economy-size SVD*, $U_{u \times v}$) aplicada sobre a matriz aleatória $B$ para gerar $R_s = U$. |
-| `#d12` | Ato III | `Johnson and Lindenstrauss lemma` | Projeção de $u$ para $v \ll u$ dimensões preservando distâncias relativas na banda $[1 - \varepsilon_{\text{JL}}, 1 + \varepsilon_{\text{JL}}]$ após compensar a contração esperada pelo fator $\sqrt{u/v}$ (explorado no Laboratório JL). |
-| `#d13` | Ato IV | `árvore filogenética` | Cálculo de distâncias euclidianas entre os vetores compactos $W_s$ seguido de agrupamento hierárquico **UPGMA** (*Unweighted Pair Group Method with Arithmetic Mean*, critério de distância média inter-cluster `height = d(C_1, C_2)`). Vinculado às etapas finais do Simulador SWeeP. |
-
-Os **4 quadros de alerta** inseridos nos respectivos capítulos registram: (1) erro tipográfico da Eq. 3 no PDF (`V(S_q - 1)` vs. `(V(S_q) - 1)` provado por `f(ML) = 213`); (2) grafia *Single Value Decomposition*, $B$ chamado de "vetor aleatório" e SVD econômica sobre $B$ em vez de $W$ (evitando montar uma matriz de covariância $160.000 \times 160.000$ de $\approx 190{,}7\text{ GiB}$ em `Float64`); (3) distinção entre $\varepsilon_{\text{primo}}$ (Eq. 6–8) e $\varepsilon_{\text{JL}}$, perda de reversibilidade exata de $M_r$ além de $2^{53}$ em `Float64` (exigindo cálculo em espaço logarítmico para evitar *overflow*) e atribuição exata de $r = 0{,}98$ às matrizes de distâncias de $W_s$ vs. $W$; (4) descarte de janelas tocando delimitadores ou símbolos não-canônicos (`X`, `B`, `Z`, `*`), inclusive na posição central `0` da máscara `11011`.
-
-### 2. Topologia de Arquivos e Ciclo de Vida `file://`
-
-O projeto utiliza um único stylesheet unificado (`css/styles.css`) e scripts clássicos ordenados sem ES modules, sem `fetch()`, sem Web Workers externos e sem `node_modules`. A geração da submatriz congelada de $R_s$ e a auditoria de paridade ficam consolidadas no script `verify_parity.py`, garantindo que o código Python ensinado em `index.html` seja extraído e testado diretamente.
+O repositório `/home/rasert/workspace/sweep-interactive-book/` organiza seus ativos em três zonas independentes para que nenhuma ferramenta de desenvolvimento ou verificação contamine o pacote estático servido em `file://` ou GitHub Pages:
 
 ```text
-Runtime 100% Offline no Navegador (file://.../index.html — stateless por padrão)
-  ├── css/styles.css        (tokens claros de livro-ilustrado-biologia.html + componentes e widgets)
-  ├── js/jl-lab-engine.js   (UMD -> window.JLLabEngine | module.exports)
-  ├── js/sweep-engine.js    (UMD -> window.SWeePEngine | module.exports)
-  └── js/book-ui.js         (IIFE: navegação, alternâncias #d01/#d08/#d11, UI dos 2 módulos e clipboard)
+Zona 1 — Runtime Estático do Navegador (GitHub Pages + file:// sem flags)
+  ├── .nojekyll                   (desabilita processamento Jekyll no GitHub Pages)
+  ├── index.html                  (página única em 5 Estágios, Eq. 1–9, blocos Python)
+  ├── css/styles.css              (estilos unificados, KaTeX e fallback < 1024px)
+  ├── vendor/katex/               (JS + CSS locais com as 20 fontes .woff2 em Base64)
+  └── js/                         (motores matemáticos UMD puros + controlador UI)
 
-Ferramentas Locais de Desenvolvimento e Verificação (fora do runtime do navegador)
-  ├── package.json          (scripts node --test e visual-check.mjs, zero dependências)
-  ├── tests/engines.test.js (testes unitários em Node >= 22.4)
-  ├── verify_parity.py      (--generate para submatriz de R_s; padrão audita blocos Python de index.html)
-  └── tests/visual-check.mjs (CDP sobre Chrome/Chromium local em file://)
+Zona 2 — Harness Formal em Lean 4 Puro (dev/CI, zero Mathlib4)
+  └── formal/                     (especificação Prop congelada por hash, testemunhas, provas, refutações e auditoria)
+
+Zona 3 — Qualidade, Paridade, Mutação e Documentação (fora do runtime web)
+  ├── package.json, stryker.config.json, .gitignore
+  ├── tests/                      (suíte unitária Node + auditoria visual CDP)
+  ├── verify_parity.py            (auditoria Python <-> JS)
+  └── README.md, docs/designs/sweep-interactive-book.md
 ```
 
-### 3. Especificação Arquitetural e Matemática (`Q1`, `Q2` e `Q3`)
+```mermaid
+flowchart TD
+    B["Livro Estático (HTML + KaTeX + JS)"] -->|"Blocos Python"| PY["Paridade Python"]
+    B -->|"Execução file:// real"| CDP["Auditoria Visual CDP"]
+    E["Motores Matemáticos UMD"] --> PY
+    E -->|"Testes Node"| UT["Suíte Unitária"]
+    UT -->|"Matador de Mutantes"| ST["StrykerJS"]
+    SPEC["Identidades Eq. 1-9 e Alertas #1-#4"] -->|"Enunciados Prop congelados"| L4["Lean 4 Puro"]
+    L4 --> SH["Harness Auditor"]
+```
 
-*   **`Q1` — Escala do Simulador e Base Congelada:** O simulador fixa $v_{\text{sim}} = 8$ dimensões (pequeno o suficiente para inspecionar todas as coordenadas na tela em estilo *StatQuest*, mantendo separação clara entre os casos) e semente `42` em Python com gerador `PCG64` (`np.random.default_rng(42).standard_normal((160_000, 8))` + SVD econômica). Para eliminar inversão de sinal entre backends BLAS/LAPACK, cada coluna de $U$ tem o sinal ajustado para tornar positivo o elemento de maior valor absoluto. Como $W$ é um vetor binário esparso com zeros fora das coordenadas ativas, apenas a união das **14 coordenadas ativas** dos 4 casos curados (`14 × 8` valores, denominada submatriz `R_SUB`) precisa ser congelada no JS para reproduzir exatamente o produto $W_s = W \cdot R_s$ da Eq. 9 do artigo original.
-*   **`Q2` — Os 4 Casos Curados (`Seq A..D`) e Geometria da Fusão em Altura Zero:**
-    *   `Seq A` (*Referência*): dois peptídeos curtos (`MLAKVGR`, `FPTWYCD`) gerando 6 janelas únicas e iniciando pelo exemplo clássico $f(\text{ML}) = 213$.
-    *   `Seq B` (*Mutação no bit `0`*): troca pontual no terceiro resíduo do primeiro peptídeo (`MLEKVGR`), mantendo 4 de 6 janelas em comum sob a máscara espaçada `11011` frente a apenas 3 de 6 sob *k-mer* contíguo `11111`.
-    *   `Seq C` (*Ordem invertida / Sintenia*): mesmos peptídeos de `Seq A` em ordem trocada no *multiFASTA*, resultando na mesma matriz binária $M_b$ e distância $d(A, C) = 0$.
-    *   `Seq D` (*Outgroup* — sequência evolutivamente distante): dois peptídeos distintos (`HNQSDCI`, `ERHKNQP`) com 6 janelas disjuntas, ancorando o grupo externo da árvore.
-    *   **Distâncias e fusões UPGMA resultantes (em `v_sim = 8`):** $d(A, C) = 0{,}000000$; $d(A, B) = d(B, C) = 0{,}015718$; $d(A, D) = d(C, D) = 0{,}038249$; $d(B, D) = 0{,}035492$. As três fusões ocorrem em $h_1 = 0{,}000000$ (`{Seq A, Seq C}`), $h_2 = 0{,}015718$ (com `Seq B`) e $h_3 = 0{,}037330$ (raiz com `Seq D`). No dendrograma SVG, quatro trilhas horizontais fixas mantêm os rótulos das folhas à esquerda da linha de base $d = 0$, onde a fusão $h_1 = 0$ é desenhada como segmento vertical destacado com marcador circular e rótulo deslocado à direita sem sobreposição de nomes.
-*   **`Q3` — Indexação Vigesimal, Preenchimento Binário $M_b$ e `order='F'`:** A função de indexação usa o índice interno $j = 1 \dots r$ ($f(s_r) = 1 + \sum_{j=1}^r (V(s_j) - 1)\cdot 20^{j-1}$) para evitar colisão visual com o bloco direito $s_q$ da máscara `11011`. Na matriz $M_b \in \{0, 1\}^{400 \times 400}$, toda ocorrência `(X, Y)` recebe valor `1` sem acumular repetições (deduplicada por proteoma), com $X = f(s_p)$ indexando a linha e $Y = f(s_q)$ indexando a coluna, linearizadas por colunas (*Fortran-order*, `order='F'`, índice 0-based `idx = (X - 1) + (Y - 1) * 400`) em $W \in \mathbb{R}^{160.000}$ (Vetor de Alta Dimensão — `HDV`, matriz $N \times 160.000$ ao agrupar múltiplas sequências).
-*   **Arquitetura dos Motores e Interface:**
-    *   **Laboratório JL (`js/jl-lab-engine.js`):** Opera com $u \in [3, 500]$, $v \in [2, \min(48, u - 1)]$, $N \in [6, 30]$ vetores $\mathcal{N}(0,1)^u$ não-normalizados e $\varepsilon_{\text{JL}} \in [0{,}05, 0{,}50]$. Usa Gram-Schmidt Modificado para construir uma base ortonormal aleatória $Q$ (esclarecendo no texto que $Q$ preserva a geometria aleatória sem equivaler coluna a coluna a $U$ da SVD) e escala as distâncias projetadas por $\sqrt{u/v}$ (explicando que esse escalar constante global não altera a Eq. 9 nem a topologia UPGMA).
-    *   **Simulador SWeeP (`js/sweep-engine.js`):** Máquina discreta de 13 estados (`0..12`): `0..5` percorrem as 6 janelas de `11011` vs. `11111`; `6` exibe o mapa esparso `400×400` de $M_b$ clicável; `7` exibe o vetor $W$ em `order='F'`; `8` exibe $W_s \in \mathbb{R}^8$; `9` exibe a matriz de distâncias `4×4`; e `10..12` executam cada uma das 3 fusões UPGMA até o dendrograma completo.
-    *   **Metade 2 e Quadro de Fronteira LLM:** Blocos progressivos em Python parametrizados em `v` (com `v = 600` como padrão de produção, aviso de $\approx 2\text{–}3\text{ GB}$ de RAM e persistência em formato binário `.npy`), binarização explícita na matriz esparsa do `SciPy`, nota matemática da forma reversível $M_r$ em log-space ($\exp(\frac{\varepsilon_{\text{primo}}}{\lambda}\sum_{m \in J} \ln P_m)$, onde $J$ é o conjunto de índices de posição onde a palavra ocorre e $\lambda = |J|$ é sua contagem, com ressalva de precisão em `Float64`), fallback síncrono de clipboard compatível com `file://` (orientando cópia manual `Ctrl+C` se `execCommand('copy')` retornar `false`), e quadro comparativo de 5 eixos diferenciando SWeeP (assinatura linear $O(L)$ em CPU sobre proteomas completos) de embeddings contextuais em LLMs/pLMs.
+### 2. Arquitetura Narrativa, Sequenciamento de Pré-Requisitos e Inventário Matemático
+
+A narrativa reorganiza todos os capítulos em 5 estágios (`#stage-1..#stage-5`) ligados por callouts de transição (encerrando diretamente em `#quadro-llm`), unificando a hierarquia estrutural em 5 níveis contínuos (título da obra $\to$ 5 banners de estágio $\to$ 19 capítulos do índice lateral $\to$ subseções de conceitos, equações e abas $\to$ painéis das duas extensões).
+
+| Estágio | Capítulos (`h3`) e Conteúdo Central | Sub-âncoras (`h4`/`h5`) e Alertas (Autocontidos) |
+| :--- | :--- | :--- |
+| `#stage-1` | `#d01` (`multiFASTA`, barreiras biológicas e alfabeto canônico de 20 letras), `#d02` (explosão quadrática de pares), `#d04` (*twilight zone* $< 25\%$), `#d06` (invariância à sintenia e palavras espaçadas com máscara binária onde `'1'` é lido e `'0'` é lacuna/*gap* ignorada) | `h4#d03` (`BLAST`/`Clustal`), `h4#d05` (`BLOSUM`/`PAM`); **Alerta #1:** qualquer janela tocando símbolo fora dos 20 canônicos (`X,B,Z,*,U,O`), inclusive na posição ignorada (`bit '0'` do *gap*), é descartada sem fundir resíduos |
+| `#stage-2` | `#nivelamento-aritmetico` (primitivas genéricas: $\sum, \prod$, conjuntos, $O(\cdot)$, base posicional, divisão/resto, grade 2D coluna vs. linha, primos/fatoração única, expoentes fracionários, $x^0=1$, limite, $e/\ln/\exp$, `Float64` IEEE-754 de 8 bytes e mantissa de 53 bits); `#d07` (Eq. 1–5); `#d08` (Eq. 6–8, forma logarítmica de $M_r$ e leitura vertical de $M_b$ para vetor esparso $W$ — majoritariamente zeros — antes da formalização geométrica) | `#eq-1`–`#eq-5` em `#d07`, `#eq-6`–`#eq-8` em `#d08`; **Alerta #2:** errata do artigo original que grafa $V(S_q - 1)$ (tentando subtrair `1` do caractere $S_q$, que na notação do artigo designava o $q$-ésimo caractere da subpalavra, em vez de subtrair do código 1-based $(V(S_q) - 1)$), refutada por $f(\text{ML})=213$; **Alerta #3:** embora a média geométrica em espaço logarítmico $M_r(X,Y)=\exp(\frac{\varepsilon_{\text{primo}}}{\lambda}\sum \ln P_m)$ evite *overflow* até $10^{308}$, recuperar a multiplicidade exata de posições por fatoração única exige o produto inteiro não-normalizado $\prod_{m \in J(X,Y)} P_m$ (equivalente a $G^{\lambda/\varepsilon_{\text{primo}}}$ quando $\varepsilon_{\text{primo}} > 0$), que já ultrapassa $2^{53}$ com 14 ocorrências ($\prod_{m=1}^{14} P_m > 2^{53}$) e perde precisão inteira na mantissa de `Float64` |
+| `#stage-3` | `#nivelamento-geometrico` (primitivas genéricas em $\mathbb{R}^D$: norma, $\lVert \mathbf{x} \rVert_2^2$, distância euclidiana $d$, diferença simétrica binária, produto escalar/projeção, matriz ortogonal vs. retangular com colunas ortonormais, desvio máximo, $\mathcal{N}(0,1)$, esparsidade formalizada e soma de linhas ativas); `#d09` (ortogonalidade em alta dimensão); `#d10` (base quase-ortonormal aleatória e invariância à permutação de $V_{\text{MAP}}$); `#d11` (SVD econômica de $B_{u\times v}$ vs. matriz densa $U_{u\times u}$); `#d12` (Lema JL / Eq. 9); `#lab-jl` (capítulo próprio com Gram–Schmidt e cenários contrastantes) | `#eq-9` em `#d12`; **Alerta #4:** correções duplas do artigo original (*Single Value Decomposition* $\to$ *Singular Value Decomposition*; *"random vector"* para $B_{u\times v}$ $\to$ matriz gaussiana $B_{u\times v}$) e economia frente à matriz densa $U_{u\times u}$ ($\approx 190{,}7\text{ GiB}$ vs. $B_{160.000 \times 600} \approx 732{,}4\text{ MiB}$) |
+| `#stage-4` | `#d13` (árvores filogenéticas e UPGMA, antes do simulador); `#sim-sweep` (passos `0..12`, proteomas curados `SeqA..SeqD`, saltos de marcos) | Subseção tabulada (`h4`) interna ao `#sim-sweep` com painéis `h5` para `#ext-mascara` (inclui padrão produtivo $v = 600$ e ocupação $1 - e^{-n_{\text{janelas}}/u}$) e `#ext-mr-epsilon` |
+| `#stage-5` | `#guia-pratico` (escolha de máscara/$v$, reuso de base em `.npy`, consumidores Neighbor-Joining/Ward/PCA/SVM e nota dos 2 estudos omitidos); `#diagnostico-falhas`; `#metade-2-python` (5 blocos de implementação e nota $M_r$); `#quadro-llm` (5 eixos SWeeP vs. LLM/GPT e ESM-2) | Remissões diretas da tabela de diagnóstico aos Alertas #1–#4 e ordenação coluna vs. linha |
+
+#### Mapa Conceitual das Equações 1–9 e Desambiguação Notacional
+
+*   **Equações 1–5 (Codificação de janelas espaçadas):** **Eq. 1** define cada proteína $\ell$ de comprimento $L_\ell$ como sequência $(S_i)$ no alfabeto canônico $\Sigma_{\text{alf}}$ de $\lvert \Sigma_{\text{alf}} \rvert$ símbolos ($20$ aminoácidos, generalizável para $4$ nucleotídeos). **Eq. 2–3** codificam qualquer subpalavra local $s = (c_j)_{j=1}^r$ ($r \ge 1$) via $N_{\text{cod}} = f(s) = 1 + \sum_{j=1}^r (V(c_j) - 1)\cdot \lvert \Sigma_{\text{alf}} \rvert^{j-1}$ com tabela fixa $V_{\text{MAP}} = \text{ARNDCQEGHILKMFPSTWYV}$ ($f(\text{ML}) = 213$); **Eq. 4** define a inversa $f^{-1}(N_{\text{cod}}, r)$ por divisões e módulos por $\lvert \Sigma_{\text{alf}} \rvert$. **Eq. 5** define a janela espaçada $Z_i = (X, Y) = (f(s_p), f(s_q))$ sobre blocos esquerdo ($\alpha$) e direito ($\beta$) separados por *gap* $\gamma$ ($k = \alpha+\gamma+\beta$), gerando $0$ janelas se $L_\ell < k$ em um espaço de $u = \lvert \Sigma_{\text{alf}} \rvert^{\alpha+\beta}$ células.
+*   **Equações 6–8 (Matrizes $M_r$ e $M_b$ $\to$ vetor esparso):** Mapeando $i$ para o índice global 1-based $m \in I = [1, n]$ ($n = \sum_\ell L_\ell$), $G(X, Y) = \prod_{m \in J(X, Y)} P_m^{\varepsilon_{\text{primo}} / \lambda} = \exp\!\left(\frac{\varepsilon_{\text{primo}}}{\lambda}\sum_{m \in J(X, Y)} \ln P_m\right)$ gera $M_r(X, Y) = G(X, Y)$ se $J(X, Y) \neq \emptyset$ (e $0$ caso contrário), colapsando em $\varepsilon_{\text{primo}} = 0$ na matriz binária $M_b(X, Y) \in \{0, 1\}$. A linearização coluna-primeiro mapeia $(X, Y)$ para o suporte esparso de $W \in \{0, 1\}^u$ (ou $W_r \in \mathbb{R}_{\ge 0}^u$ quando $\varepsilon_{\text{primo}} > 0$).
+*   **Equação 9 (Projeção ortonormal e Lema JL):** Projeta $W_s = W \cdot R_s \in \mathbb{R}^v$ no caso binário ($M_b$) e $W_s = W_r \cdot R_s = \sum_{j \in S} W_r[j]\, R_s[j, :] \in \mathbb{R}^v$ no caso ponderado ($M_r$), onde $S = \{j \in [0, u-1] : W_r[j] > 0\}$ é o suporte ativo, $R_s[j, :]$ é a $j$-ésima linha de $R_s$ e $R_s = U_{u \times v}$ vem da **SVD** econômica $B_{u \times v} = U_{u \times v} \Sigma_{\text{SVD}} V^T$ de $B_{u \times v} \sim \mathcal{N}(0, 1)$. Para $N$ proteomas, a razão $\sqrt{u/v}\,d(W_{s,1}, W_{s,2}) / d(W_1, W_2)$ concentra-se em $[1-\varepsilon_{\text{JL}}, 1+\varepsilon_{\text{JL}}]$ quando $v \ge C_{\text{JL}} \ln(N)/\varepsilon_{\text{JL}}^2$ ($C_{\text{JL}}$ constante universal do Lema JL; referência $r_{\text{Pearson}} = 0{,}98, p < 0{,}01$ em $v = 600$).
+
+| Símbolo | Significado Único Adotado no Livro | Contraste / Prevenção de Colisão |
+| :--- | :--- | :--- |
+| $\Sigma_{\text{alf}}$ vs. $\Sigma_{\text{SVD}}$ | Conjunto dos símbolos do alfabeto ($20$ aminoácidos ou $4$ nucleotídeos) vs. matriz diagonal de valores singulares | Substitui $\mathcal{S}$ e evita colisão com operador $\sum$ |
+| $S_i$, $s = (c_j)_{j=1}^r$, $s_p, s_q$, $S$ | Resíduo local; subpalavra ($r \ge 1$); blocos esquerdo ($\alpha$) e direito ($\beta$) de $Z_i$; suporte ativo $\{j \in [0, u-1] : W_r[j] > 0\}$ | $S_q$ aparece apenas ao citar o erro do PDF no Alerta #2 ($q$-ésimo caractere da subpalavra no original); índice $j$ não colide com $k$ |
+| $W, W_r, R_s, W_s$ vs. submatriz `14×8` | Vetor binário ($W \in \{0,1\}^u$), vetor ponderado ($W_r \in \mathbb{R}_{\ge 0}^u$), base ortonormal ($R_s \in \mathbb{R}^{u \times v}$) e vetor SWeeP ($W_s \in \mathbb{R}^v$) | Subscrito $s$ significa *SWeeP* (distinto de $s$ local); o simulador usa recorte exato `14×8` nas 14 coordenadas ativas de `SeqA..SeqD` |
+| $L_\ell$, $n$, $n_{\text{janelas}}$ | Comprimento da proteína $\ell$, total de resíduos do proteoma ($n = \sum_\ell L_\ell$) e ocorrências esperadas ($\approx \sum_\ell \max(0, L_\ell - k + 1)$) | $n$ pertence a um proteoma individual; $N$ designa quantidade de proteomas no Lema JL |
+| $D$ vs. $u$ vs. $d(\cdot, \cdot)$ | Dimensão genérica em `#nivelamento-geometrico` ($\mathbb{R}^D$, instanciada como $u$ no SWeeP) vs. distância euclidiana | Nunca usar $d$ minúsculo para dimensão vetorial |
+| $N_{\text{cod}}$ vs. $N$ | Código inteiro posicional 1-based nas Eq. 2–4 vs. número de proteomas no Lema JL | Evita confusão entre código de palavra e contagem de dataset |
+| Domínios 1-based vs. 0-based | $i \in [1, L_\ell]$, $m \in [1, n]$, $V(c) \in [1, \lvert\Sigma_{\text{alf}}\rvert]$, $f(s) \in [1, \lvert\Sigma_{\text{alf}}\rvert^r]$ são 1-based; índice linearizado em coluna $(Y-1)\cdot \lvert\Sigma_{\text{alf}}\rvert^\alpha + (X-1) \in [0, u - 1]$ é 0-based | Cada domínio reflete seu universo exato e evita erro *off-by-one* em arrays |
+| $r$ vs. $r_{\text{Pearson}}$ vs. $M_r$ | Comprimento de subpalavra ($r = \alpha$ ou $\beta$), correlação empírica ($r_{\text{Pearson}} = 0{,}98$) e subscrito *reversível* em $M_r$ | Sempre distinguidos por contexto/subscrito |
+| $B_{u \times v}$ vs. $U_{u \times v}$ vs. $B, U$ (alfabeto) | Matriz gaussiana aleatória $\mathcal{N}(0,1)$ e fator ortonormal esquerdo da SVD vs. códigos não canônicos de aminoácido/RNA | Símbolos matriciais carregam dimensões ou contexto de álgebra linear |
+| $Q$ e $C_{\text{JL}}$ | Matriz ortonormal $u \times v$ construída por Gram–Schmidt no Lab JL; constante universal $C_{\text{JL}}$ da cota de dimensão JL | $Q$ ilustra em menor escala o papel de $R_s$ |
+| $\varepsilon_{\text{primo}}$ vs. $\varepsilon_{\text{JL}}$ | Expoente de peso posicional em $M_r/M_b$ ($\in [0,1]$) vs. tolerância relativa de distorção do Lema JL ($\in (0,1)$) | Sempre distinguidos por subscrito |
+| $V_{\text{MAP}}$ vs. $V(c)$ vs. $V^T$ | Tabela fixa `ARNDCQEGHILKMFPSTWYV`, consulta 1-based em $V_{\text{MAP}}$ e matriz ortogonal direita da SVD | $v$ minúsculo fica reservado à dimensão projetada |
+| `MiB` / `GiB` (IEC) | Unidades binárias base $1024$ adotadas em todo o livro e widgets (ex.: $B_{160.000 \times 600} \approx 732{,}4\text{ MiB}$, $U_{160.000 \times 160.000} \approx 190{,}7\text{ GiB}$) | Elimina mistura entre `MB` decimal e `GiB` binário |
+
+### 3. Contratos Arquiteturais de Tipografia KaTeX, Responsividade e UI
+
+*   **Tipografia KaTeX Offline:** Todas as fórmulas matemáticas do livro (Eq. 1–9 e a caixa de estabilidade logarítmica de $M_r$ no Estágio 5) usam ativos locais estáticos com fontes `.woff2` embutidas no CSS, executando renderização síncrona antes da medição de rolagem e scrollspy, preservando fallback textual acessível, rolagem horizontal em equações em bloco e exclusão de blocos de código.
+*   **Navegação, Responsividade e Interações Isoladas:** A barra lateral possui 19 entradas encerrando em `#quadro-llm`, com margem de rolagem adequada para sub-âncoras sob a barra fixa superior e colapso para coluna única não-fixa abaixo de `1024px` para evitar sequestro de rolagem. O Lab JL garante atualização síncrona do limite $v < u$ ao mover `u` ou aplicar cenários rápidos; o simulador principal garante interrupção da reprodução automática e sincronização da coordenada ativa do caso exibido em saltos diretos; e ambos os painéis tabulados do Estágio 4 renderizam na inicialização para garantir consistência imediata de layout ao alternar abas.
+*   **Paridade Python–JS:** Apenas os 5 blocos modulares didáticos de implementação Python são extraídos do livro para execução. O bloco da inversa vigesimal passa a espelhar integralmente as validações inteiras e de limite da versão JS, e o auditor de paridade verifica também a projeção ponderada $M_r$ de `SeqA..SeqD` e ocorrências repetidas ($\lambda > 1$) por leitor auxiliar próprio acoplado ao projetor linear Python, mantendo intacto o código didático de `M_b`.
+
+### 4. Arquitetura Visual `CDP`
+
+A auditoria headless em `file://` opera sem permissões artificiais de **CORS**, isola fórmulas matemáticas da sonda de contenção de diagramas SVG, valida carregamento efetivo e ausência de erros de fontes no carregamento inicial e após alternar painéis ocultos, e valida viewports estreitos (incluindo estabilidade de rolagem até o fim da página), restrições do Lab JL, saltos de fase do simulador e ambas as abas do Estágio 4.
+
+### 5. Harness Formal em Lean 4 Puro (`formal/` — Zero Mathlib4)
+
+O subprojeto isolado `formal/` (zero Mathlib4 e com inferência implícita do compilador desativada) valida mecanicamente todas as afirmações discretas, combinatórias e numéricas exatas do material didático no kernel sem depender de ponto flutuante opaco ou táticas não verificadas:
+
+1.  **Separação Especificação vs. Prova via `Prop`:** Como Lean 4 não aceita declarações `theorem` sem corpo sem recorrer a `sorry`, as definições puras e os **11 enunciados `Prop`** ficam congelados por checksum criptográfico após a onda `Red`, enquanto as provas fecham na onda `Green`.
+2.  **Habitabilidade na Onda `Red`:** Provas existenciais ($\exists$) garantem antes da implementação que nenhuma hipótese é vacua.
+3.  **Refutação no Kernel e Auditoria Automática:** Teoremas explícitos de refutação no kernel (`¬ MutatedStmt`) provam que hipóteses essenciais não podem ser relaxadas, e o auditor automático verifica integridade do digest, compilação limpa com avisos tratados como erro na suíte negativa, ausência de escapes em comentários aninhados/literais/código de todos os arquivos formais, vinculação explícita de tipo entre provas e proposições congeladas e aderência aos axiomas padrão do kernel (ou zero axiomas).
+
+| Grupo | Escopo Conceitual dos 11 Teoremas (`8` grupos) | Propriedade Verificada (Kernel `Nat`/`Int`/`Bool`/`List`) | Vínculo |
+| :--- | :--- | :--- | :--- |
+| 1 | Codificação e inversa vigesimal (`f` / `fInv`) + caso `f("ML") = 213` | Bijeção exata para $r \ge 1$ ($1 \le \text{código} \le 20^r$) ligada diretamente ao mapeamento de aminoácidos | Eq. 2–4, `#d07`, Alerta #2 |
+| 2 | Linearização coluna-primeiro e cardinalidades | Bijeção na grade `400 × 400` e dimensões de espaço de estados para máscaras de proteína e DNA | Eq. 5, `#d07`–`#d08`, `#ext-mascara` |
+| 3 | Métrica binária e distâncias `SeqA..SeqD` | Identidade euclidiana via diferença simétrica em domínio finito `u` e distâncias quadráticas `0, 4, 12` calculadas dos peptídeos curados | `#nivelamento-geometrico`, `#sim-sweep` |
+| 4 | Invariância à sintenia em $M_b$ | Permutar a lista de proteínas preserva o conjunto suporte binário de janelas `11011` | `#d06`, `#d08` (Eq. 8) |
+| 5 | Quebra de sintenia em $M_r$ | Inverter a ordem de dois peptídeos sob peso primo posicional desloca o índice primo da primeira janela | `#d08` (Eq. 6–7), `#ext-mr-epsilon` |
+| 6 | Invariância à permutação de $V_{\text{MAP}}$ | Bijeção invertível sobre os 20 aminoácidos preserva a distância euclidiana entre vetores $W$ | `#d10` |
+| 7 | Limite exato de mantissa em `Float64` | Produto dos 13 primeiros primos permanece abaixo de $2^{53}$ e o dos 14 primeiros ultrapassa $2^{53}$ | Alerta #3, nota $M_r$ |
+| 8 | Projeção matricial por linhas ativas | Para vetor binário de suporte sem duplicatas e matriz inteira $R$, o produto equivale à soma restrita ao suporte | `#d12` (Eq. 9), simulador |
+
+### 6. Orquestração de Execução TDD (`Red -> Green -> Critic -> Audit`)
+
+```mermaid
+flowchart LR
+    R["Onda Red (Testes, Spec/Witnesses e stub Proofs)"] --> G["Onda Green (Implementação mínima e provas)"]
+    G --> C["Onda Critic (Simplificação e Statement Fidelity)"]
+    C --> A["Onda Audit (Mutação JS e Auditoria Lean 4)"]
+```
+
+Cada fase de implementação executa as quatro ondas isoladas: **Red** escreve os testes falhando e congela especificação e testemunhas de habitabilidade junto ao esqueleto compilável de provas; **Green** implementa código e provas mínimas sem alterar o documento de design; **Critic** revisa em modo somente-leitura reuso, simplicidade e *Statement Fidelity*; e **Audit** executa testes de mutação escopados nos motores JS e o portão mecânico formal.
+
+--------------------------------------------------------------------------------
 
 ## Risks & Mitigations
 
-1.  **Restrições de `file://` (CORS e Clipboard assíncrono):** Em origem `null`, `fetch()` e ES modules são bloqueados e `navigator.clipboard.writeText()` pode falhar de forma assíncrona, quebrando o gesto síncrono exigido por `document.execCommand('copy')`. *Mitigação:* scripts clássicos UMD com dados congelados em JS; sob protocolo `file:`, executar diretamente o fallback síncrono via `<textarea>` temporário + seleção + `execCommand('copy')`, exibindo instrução `Ctrl+C` caso o comando retorne `false`.
-2.  **Soma silenciosa de duplicatas em `scipy.sparse.csr_matrix`:** `csr_matrix((data, (rows, cols)))` soma coordenadas repetidas em proteomas reais, violando a definição binária $M_b \in \{0, 1\}$ (Eq. 8) sem que os 4 casos curados sem repetição detectem o erro. *Mitigação:* deduplicar `(row, col)` por proteoma (e/ou binarizar com `sum_duplicates` + `data[:] = 1`) e cobrir janela `11011` repetida nos testes JS e Python.
-3.  **Deriva entre código Python exibido em `index.html` e código testado:** Manter script de teste separado dos snippets didáticos no HTML gera divergência silenciosa. *Mitigação:* `verify_parity.py` (modo padrão *read-only*) extrai e executa diretamente os blocos Python contidos em `index.html`, enquanto o modo `--generate` permanece restrito à geração explícita de `R_SUB`.
-4.  **Contradições numéricas no Lab JL e limites de `Float64` em $M_r$:** Usar `u = 2` com `v >= 2` e `v < u` é inválido; além disso, em `Float64` (53 bits de mantissa), produtos de primos acima de $2^{53}$ perdem reversibilidade exata mesmo usando espaço logarítmico. *Mitigação:* fixar `uMin = 3` com `v <= min(48, u - 1)`, atribuir no texto a redução da dispersão (maior concentração dentro da banda) ao aumento de `v`, aplicar `clamp` de domínio em `Math.log` e `Math.acos`, e registrar a limitação de 53 bits na nota sobre $M_r$.
-5.  **Contenção visual em `1024×768` e descoberta do navegador no harness CDP:** O sumário lateral deixa largura reduzida para tabelas/código e a ausência de Chrome local trava a auditoria visual. *Mitigação:* aplicar contenção local (`overflow-x: auto` restrito a `<pre>` e `.table-wrapper`), reutilizar a infraestrutura CDP de `anticancer-peptides/tests/visual-check.mjs` adaptada para rolagem contínua nos 4 viewports desktop e falhar explicitamente com código `1` se nenhum binário Chrome/Chromium for localizado.
+1.  **Bloqueio CORS de fontes em `file://` sem *flags* ou quebra visual KaTeX:** *Mitigação:* todas as fontes `.woff2` embutidas no CSS local sem URLs externas `.woff`/`.ttf`, remoção da permissão artificial de CORS no harness visual e checagem ativa de fontes e contenção em painéis visíveis e ocultos.
+2.  **Sequestro de rolagem e quebra de layout `< 1024px`:** *Mitigação:* regras responsivas ordenadas com maior precedência no fim da folha de estilos, sincronização lateral limitada ao modo fixado (*sticky*), proteção contra overflow em blocos flex e tabelas largas e cobertura visual em viewports tablet e celular.
+3.  **Corridas assíncronas no Lab JL e desalinhamento visual no simulador:** *Mitigação:* limitação síncrona $v < u$ ao mover `u` ou aplicar cenário rápido, cancelamento de quadros agendados pendentes, isolamento por grupo de abas e sincronização segura da coordenada ativa do caso exibido.
+4.  **Deriva entre Python didático e extensão $M_r$ / `#ext-mascara`:** *Mitigação:* leitor auxiliar próprio de paridade em $M_r$, cálculo estável de ocupação para cargas minúsculas e *baselines* por alfabeto com unidade **IEC** uniforme (`MiB`/`GiB`).
+5.  **Falso rigor formal, ausência de toolchain Lean 4 ou falsos sobreviventes de mutação:** *Mitigação:* hash de integridade sobre a especificação congelada, portão de habitabilidade na onda `Red`, refutações concretas no kernel + verificação de ligação `Spec`/`Proofs` e zero axiomas, documentação explícita da dependência externa de toolchain Lean 4 para a etapa formal e escopo cirúrgico de mutação sobre os dois motores JS.
+
+--------------------------------------------------------------------------------
 
 ## Alternatives Considered
 
-### Alternativa A: Deck de slides 16:9 (padrão `/home/rasert/workspace/anticancer-peptides`)
+### Alternativa A: Manter os 13 cartões FAQ adicionando um apêndice de equações
 
-*   **Pros:** Leitura adequada em projetores de sala e navegação rápida por teclado ou passador USB.
-*   **Cons:** Restringe a quantidade de texto por tela, obriga a dividir deduções graduais em fragmentos curtos e impede rolagem livre durante consulta individual.
-*   **Reason for Rejection:** O público-alvo estuda individualmente a partir de matemática básica e necessita de espaço contínuo para acompanhar analogias, erratas e transições entre conceitos sem cortes de palco `16:9`.
+*   **Pros:** menor volume de alteração estrutural no documento HTML.
+*   **Cons:** preserva leitura fragmentada de glossário, mantém ordem causal invertida entre `#sim-sweep` e `#d13` e separa fórmulas dos pré-requisitos necessários.
+*   **Reason for Rejection:** não entrega uma jornada didática autossuficiente capaz de substituir o artigo original.
 
-### Alternativa B: Módulo interativo único fundindo Lab JL e Simulador SWeeP
+### Alternativa B: Dividir o livro em múltiplas páginas HTML, usar gerador estático ou carregar KaTeX via CDN
 
-*   **Pros:** Reduz a interface a um único conjunto de controles e elimina um dos dois motores JavaScript.
-*   **Cons:** Em dimensões baixas ou sobre apenas 4 sequências curtas, a concentração de ângulos em $90^\circ$ e a estabilização da banda do Lema de Johnson-Lindenstrauss não ocorrem de modo convincente, podendo induzir falsa intuição ao estudante.
-*   **Reason for Rejection:** Manter o Laboratório de Alta Dimensão ($u \le 500$) no Ato III como ponte geométrica para o Simulador SWeeP (Ato IV) atende à exigência pedagógica alinhada com o autor do projeto.
+*   **Pros:** modulariza o HTML sem embutir ativos de renderização matemática.
+*   **Cons:** cria etapa de build, quebra o funcionamento offline em `file://` e rompe a extração única para paridade Python.
+*   **Reason for Rejection:** incompatível com publicação estática dupla e auditoria em arquivo único.
 
-### Alternativa C: SVD completo ($160.000 \times 600$) executado ao vivo no navegador em JS puro
+### Alternativa C: HTML/CSS artesanal sem KaTeX, ou fontes `.woff2` externas em pasta de fontes separada
 
-*   **Pros:** Dispensaria pré-computar e congelar a submatriz `R_SUB` fora do navegador.
-*   **Cons:** Apenas armazenar a matriz aleatória $B$ de $160.000 \times 600$ em `Float64` consome $\approx 768\text{ MB}$ de memória, e calcular sua SVD econômica exige $\approx 2\text{–}3\text{ GB}$ de *heap* e dezenas de bilhões de operações na thread principal, travando a aba do navegador.
-*   **Reason for Rejection:** Usar Gram-Schmidt Modificado em faixa segura ($u \le 500, v \le 48$) no Lab JL e embutir a submatriz exata `R_SUB` (`14 × 8`) gerada pela SVD real em Python preserva exatidão matemática com carga instantânea offline.
+*   **Pros:** dispensa codificar fontes em Base64 no CSS local.
+*   **Cons:** HTML/CSS manual é frágil para Eq. 1–9; já fontes externas em diretório separado sofrem bloqueio **CORS** em `file://` sem *flags*.
+*   **Reason for Rejection:** embutir as 20 fontes `.woff2` no CSS estático local resolve ambas as plataformas sem build.
 
-### Alternativa D: Três motores JS separados (`tree-engine.js`) ou JS inline monolítico (`livro-ilustrado-biologia.html`)
+### Alternativa D: Upload livre de `multiFASTA` e projeção completa ($160.000 \times 600$) no navegador
 
-*   **Pros:** JS inline concentra tudo em um único arquivo HTML; separar `tree-engine.js` isolaria o código de árvore em um módulo independente.
-*   **Cons:** JS inline acoplado ao `document` impede execução direta via `node --test` sem duplicar código; por outro lado, criar um terceiro módulo UMD apenas para um algoritmo UPGMA sobre 4 casos fixos adiciona fragmentação sem reuso real.
-*   **Reason for Rejection:** Adotar exatamente dois motores UMD puros (`jl-lab-engine.js` e `sweep-engine.js` com UPGMA integrado) estabelece correspondência direta 1-para-1 com os dois módulos interativos e simplifica os testes.
+*   **Pros:** permitiria projetar qualquer proteína arbitrariamente no navegador.
+*   **Cons:** a submatriz `14×8` do simulador cobre apenas as 14 coordenadas de `SeqA..SeqD`; SVD econômica ou matriz densa no navegador consumiria centenas de MiB a ~190,7 GiB, quebrando paridade numérica.
+*   **Reason for Rejection:** viola baixa complexidade e rigor matemático frente a `#ext-mascara` ($O(1)$) e `#ext-mr-epsilon`.
 
-### Alternativa E: Animações em loop contínuo e renderização híbrida SVG + `<canvas>`
+### Alternativa E: Todo o nivelamento matemático em bloco único no início
 
-*   **Pros:** Animações contínuas atraem atenção imediata e `<canvas>` acelera nuvens densas com milhares de pontos.
-*   **Cons:** Loops contínuos geram fadiga visual durante leitura prolongada; manter `<canvas>` apenas para gráficos com no máximo $N \le 30$ vetores ou $14$ coordenadas ativas adiciona código de escala HiDPI e checagens extras no harness CDP sem necessidade prática.
-*   **Reason for Rejection:** Padronizar SVG inline exclusivo com controles manuais e alternâncias declarativas em `#d01`, `#d08` e `#d11` garante nitidez vetorial e auditoria única.
+*   **Pros:** separa teoria matemática pura da aplicação biológica.
+*   **Cons:** gera fadiga cognitiva em biólogos iniciantes antes de saberem onde cada conceito é usado.
+*   **Reason for Rejection:** o acoplamento justo-a-tempo nos Estágios 2 e 3 mantém motivação e rigor juntos.
 
-### Alternativa F: Intercalar código Python desde o Ato I, separar `python/sweep_reference.py` ou incluir benchmark de LLMs
+### Alternativa F: Formalização completa com Lean 4 + Mathlib4 ou ausência de kernel formal
 
-*   **Pros:** Aproximaria código e teoria desde o início, isolaria a referência Python em módulo extra e compararia LLMs empiricamente.
-*   **Cons:** Sintaxe de `scipy.sparse` e SVD antes da geometria bloqueia quem parte de matemática básica; separar `python/sweep_reference.py` dos snippets em `index.html` cria risco de deriva entre o código ensinado e o testado; e benchmark de LLMs exige GPU e datasets fora do escopo do artigo.
-*   **Reason for Rejection:** Separar Intuição (Metade 1) de Implementação + quadro curto LLM (Metade 2) e extrair os próprios blocos Python do HTML em `verify_parity.py` mantém curva de aprendizado limpa e paridade garantida sem arquivo Python duplicado.
+*   **Pros:** Mathlib4 inclui análise real para JL/SVD; não usar Lean 4 dispensa toolchain externa.
+*   **Cons:** Mathlib4 exige ~3–4 GB de cache e longas provas contínuas; sem Lean 4 perde-se verificação mecânica de tipos, anti-vacuidade e auditoria de axiomas.
+*   **Reason for Rejection:** **Lean 4 puro** (`formal/`, sem Mathlib4) compila em segundos as identidades discretas, deixando a parte contínua para paridade e mutação.
+
+### Alternativa G: Runner artesanal de mutação em Node puro em vez de StrykerJS na onda `Audit`
+
+*   **Pros:** evita qualquer dependência extra de desenvolvimento.
+*   **Cons:** requer manutenção manual de mutadores AST em JavaScript.
+*   **Reason for Rejection:** **StrykerJS** restrito a ferramentas de desenvolvimento (ignorado pelo Git) oferece auditoria madura fora do runtime entregue ao navegador.
 
 --------------------------------------------------------------------------------
 
 ## Non-Functional Requirements
 
-*   **Security & Privacy (Isolamento `file://`):**
-    *   Execução 100% local sem tráfego de rede; o harness CDP bloqueia esquemas fora de `file:`, `data:`, `blob:` e `about:`.
-    *   Zero telemetria, zero cookies e zero interpretação de HTML externo; dados curados permanecem congelados em estruturas internas.
-    *   Uso prioritário do fallback síncrono de clipboard sob `file://` para evitar rejeição assíncrona na origem `null`.
-*   **Performance & Latency:**
-    *   Lab JL limitado a $u \le 500$, $v \le \min(48, u - 1)$ e $N \le 30$ com atualização controlada nos deslizadores para responder sem travar a thread principal.
-    *   Submatriz `R_SUB` congelada ocupa apenas `14 × 8` valores em ponto flutuante ($\approx 1{,}5\text{ KB}$ em JS).
-    *   A Metade 2 documenta o pico de $\approx 2\text{–}3\text{ GB}$ de RAM para rodar a SVD econômica de $160.000 \times 600$ em Python em escala real e orienta salvar a base em `.npy`.
-*   **Desktop Containment, Portability & Rollback:**
-    *   Layout desktop alvo a partir de `1024×768`, com rolagem horizontal nula (`scrollWidth <= innerWidth`) e contenção local em blocos de código e tabelas.
-    *   Aplicação *stateless* por padrão (sem dependência de `localStorage`), garantindo abertura íntegra após qualquer cópia ou reversão de arquivos.
+*   **Security & Privacy (Isolamento `file://` e Publicação Estática):** zero requisições externas em `file://` sem *flags* permissivas; zero cookies/telemetria; fallback síncrono de clipboard em origem `null`; exclusão de pacotes de desenvolvimento, relatórios e artefatos de build do pacote estático publicado.
+*   **Performance & Latency:** espaço de busca interativa do Lab JL limitado para resposta imediata no navegador; `#ext-mascara` $O(1)$; renderização KaTeX síncrona antes do cálculo de rolagem; compilação Lean 4 sem Mathlib4 em segundos; notas operacionais do Estágio 5 orientando sobre custos reais da SVD em Python.
+*   **Containment, Responsiveness & Portability:** viewports desktop (`1024×768` a `1920×1080`) e dispositivos estreitos (tablet/celular) sem overflow horizontal em abas visíveis ou ocultas; aplicação *stateless* (sem armazenamento persistente).
 
 --------------------------------------------------------------------------------
 
 ## Additional Resources
 
-*   **Artigo original:** [s41598-019-55627-4-sweep-ufpr.pdf](file:///home/rasert/workspace/SecondBrain/_anexos/s41598-019-55627-4-sweep-ufpr.pdf) (De Pierri et al., *Scientific Reports* 10:91, 2020, DOI `10.1038/s41598-019-55627-4`).
-*   **Referência visual de livro em rolagem:** [livro-ilustrado-biologia.html](file:///home/rasert/workspace/SecondBrain/01_Projetos/ia-aplicada-bioinformatica-ufpr/livro-ilustrado-biologia.html) (origem dos tokens visuais claros incorporados e do padrão de sumário fixo).
-*   **Referência de verificação offline e padrão UMD:** [package.json](file:///home/rasert/workspace/anticancer-peptides/package.json), [cnn-engine.js](file:///home/rasert/workspace/anticancer-peptides/js/cnn-engine.js) e [visual-check.mjs](file:///home/rasert/workspace/anticancer-peptides/tests/visual-check.mjs).
-*   **Origem do projeto (sessão de ideação):** Documento elaborado a partir do *Concept Brief* (`concepts_brief.md`) da sessão de brainstorm do repositório.
+*   **Artigo original do SWeeP:** [s41598-019-55627-4-sweep-ufpr.pdf](file:///home/rasert/workspace/SecondBrain/_anexos/s41598-019-55627-4-sweep-ufpr.pdf) (De Pierri et al., *Scientific Reports* 10:91, 2020, DOI `10.1038/s41598-019-55627-4`).
+*   **Engenharia de Harness em Lean 4 (Second Brain):** [02-harness-engineering-matematico.md](file:///home/rasert/workspace/SecondBrain/01_Projetos/validacao-teoremas-lean4-agentes/docs/02-harness-engineering-matematico.md), [03-workflow-agentico-validacao-teoremas.md](file:///home/rasert/workspace/SecondBrain/01_Projetos/validacao-teoremas-lean4-agentes/docs/03-workflow-agentico-validacao-teoremas.md), [audit-proof.sh](file:///home/rasert/workspace/SecondBrain/01_Projetos/validacao-teoremas-lean4-agentes/starter-kit/scripts/audit-proof.sh) e [agente-auditor-fidelidade.md](file:///home/rasert/workspace/SecondBrain/01_Projetos/validacao-teoremas-lean4-agentes/starter-kit/prompts/agente-auditor-fidelidade.md).
+*   **Referência visual de livro em rolagem:** [livro-ilustrado-biologia.html](file:///home/rasert/workspace/SecondBrain/01_Projetos/ia-aplicada-bioinformatica-ufpr/livro-ilustrado-biologia.html).
 
 --------------------------------------------------------------------------------
 
 ## Future Improvements
 
-*   **Entrada customizada controlada:** Permitir no futuro testar sequências curtas digitadas pelo leitor sobre uma base sintética dedicada ou matriz completa carregada em sessão auxiliar, sem depender de `R_SUB` (restrita às 14 coordenadas curadas).
-*   **Visão comparativa UPGMA vs. Neighbor-Joining:** Adicionar uma segunda aba no dendrograma da etapa final para contrastar árvores enraizadas ultramétricas e aditivas não enraizadas.
-*   **Exportação offline de resultados:** Permitir baixar os vetores projetados $W_s$ e a matriz de distâncias dos casos curados em CSV ou JSON diretamente no navegador.
+*(Backlog de pesquisa aberta e evoluções futuras mantido sincronizado com a seção equivalente em `README.md`, fora do texto didático principal da v2):*
+
+*   Avaliação empírica de métricas alternativas além da distância euclidiana (similaridade de cosseno, índice de Jaccard) e esquemas alternativos de ponderação além de $M_b$ e $M_r$.
+*   Benchmarks em domínios não-biológicos e reprodução interativa opcional dos estudos de caso completos do artigo (8.426 proteomas mitocondriais e 10.324 proteomas bacterianos).
+*   Sandbox controlado para sequências curtas digitadas sobre uma base auxiliar completa sem depender da submatriz `14×8`, aba comparativa UPGMA vs. Neighbor-Joining e exportação offline de resultados em CSV/JSON.
+*   Extensão opcional futura de `formal/` com Mathlib4 para formalização contínua da concentração esférica, existência da SVD real e cotas probabilísticas do Lema JL.
 
 --------------------------------------------------------------------------------
 
 ## Detailed Implementation Plan
 
-Todos os arquivos abaixo pertencem ao repositório independente `/home/rasert/workspace/sweep-interactive-book/`, organizados em **4 Fases incrementais** com checkpoints verificáveis.
+Todos os caminhos abaixo referem-se ao repositório `/home/rasert/workspace/sweep-interactive-book/`. O documento de design arquivado em `./docs/designs/sweep-interactive-book.md` permanece congelado em modo somente-leitura durante a execução das ondas TDD.
 
-### Phasing & Checkpoints
+### Orquestração por Ondas TDD (`Red -> Green -> Critic -> Audit`)
 
-*   **Fase 1 — Base do Repositório e Geração da Submatriz `R_SUB`:** Criar `package.json`, `.gitignore` e `verify_parity.py`. **Checkpoint:** executar `python3 verify_parity.py --generate` para obter os arrays exatos `UNION_INDICES` (`14` índices) e `R_SUB` (`14 × 8` em precisão completa `float64` de 17 dígitos).
-*   **Fase 2 — Motores Matemáticos UMD e Testes Unitários:** Criar `js/jl-lab-engine.js`, `js/sweep-engine.js` (embutindo `UNION_INDICES` e `R_SUB` da Fase 1) e `tests/engines.test.js`. **Checkpoint:** `npm test` (`node --test tests/engines.test.js`) com 100% de aprovação.
-*   **Fase 3 — Livro Didático Offline (`index.html`, `css/styles.css`, `js/book-ui.js`) e Auditoria de Paridade Python:** Criar os estilos, o conteúdo das duas metades (marcando os blocos Python executáveis de referência) e o controlador UI. **Checkpoint:** `python3 verify_parity.py` (modo padrão *read-only* extraindo os blocos de `index.html`) saindo com código `0` e erro `<= 1e-6`.
-*   **Fase 4 — Harness Visual CDP e Documentação:** Criar `tests/visual-check.mjs` e `README.md` (além de confirmar atualização final deste arquivo em `./docs/designs/sweep-interactive-book.md`). **Checkpoint:** `npm run test:visual` aprovado nos 4 viewports desktop via `file://`.
+*   **Fase A — Infraestrutura, Publicação Estática, KaTeX e Mutação (Alvos #1–#4 e #6):**
+    *   *Red:* executa verificação de arquivos/scripts (ex.: checagem de existência de `.nojekyll`, `stryker.config.json`, `vendor/katex/` e execução de `npm run test:mutation`) comprovando falha esperada pré-criação.
+    *   *Green:* cria os artefatos de deploy/mutação, executa `npm install` local (ignorado pelo Git) e empacota o KaTeX offline.
+    *   *Critic:* audita isolamento de rede e runtime web.
+    *   *Audit:* valida ativos offline e `git status` livre de dependências de desenvolvimento.
+*   **Fase B — Harness Formal Lean 4 Puro (Alvo #5):**
+    *   *Red:* cria todos os arquivos de `formal/`, fecha `Witnesses.lean`, congela `Spec.lean` via `Spec.sha256` e mantém `Proofs.lean` com stub `sorry`, comprovando falha controlada no scanner formal.
+    *   *Green:* fecha todas as 11 provas sem editar `Spec.lean`.
+    *   *Critic:* audita *Statement Fidelity* com Eq. 1–9 e Alertas #1–#4.
+    *   *Audit:* executa `npm run test:formal` com aprovação completa do auditor.
+*   **Fase C — Motores Matemáticos e Paridade Python (Alvos #7–#10 + pré-edição cirúrgica de `#py-block-2` em `index.html`):**
+    *   *Red:* adiciona em `tests/engines.test.js` testes que falham nas extensões aditivas, adiciona suíte de regressão/mutação negativa nos contratos v1 e adiciona verificações negativas em `verify_parity.py`.
+    *   *Green:* implementa as extensões em `js/sweep-engine.js`, anota guardas UMD em ambos os motores JS, aplica a pré-edição cirúrgica de `f_inverse` em `#py-block-2` (`index.html`, preservada depois na Fase D) e conclui a paridade Python–JS (`<= 1e-6`).
+    *   *Critic:* subagente `tdd-refactor-critic` revisa reuso, helpers compartilhados e imutabilidade.
+    *   *Audit:* executa `npm run test:mutation` exigindo escore global `>= 85%` sobre ambos os motores JS.
+*   **Fase D — Livro em 5 Estágios, KaTeX Offline, Responsividade e Visual (Alvos #11–#15):**
+    *   *Red:* atualiza `tests/visual-check.mjs` com os novos seletores, checagem de fontes e viewports estreitos, comprovando falha antes da reescrita da UI.
+    *   *Green:* atualiza CSS, HTML em 5 Estágios (preservando `#py-block-2` atualizado na Fase C), controlador UI e `README.md` até aprovação visual integral.
+    *   *Critic:* audita hierarquia `h1 -> h2 -> h3 -> h4 -> h5`, pureza de `#nivelamento-*`, reuso na UI e sincronia de documentação.
+    *   *Audit:* executa toda a suíte unificada (`test:formal`, `test`, `verify_parity.py`, `test:mutation`, `test:visual`).
 
 ### Target Files to Create/Modify
 
-#### 1. `package.json` (Create — Fase 1)
+#### 1. `.nojekyll` *(Create)*
 
-*   **Type / Scope:** Configuração Node (`>= 22.4.0`) sem dependências externas.
-*   **Rationale:** Padroniza execução dos testes unitários e do harness CDP offline, mantendo `node_modules` proibido (modelo de [package.json](file:///home/rasert/workspace/anticancer-peptides/package.json)).
-*   **Proposed Changes:** `"name": "sweep-interactive-book"`, `"private": true`, `"engines": { "node": ">=22.4.0" }`, `"scripts": { "test": "node --test tests/engines.test.js", "test:visual": "node tests/visual-check.mjs" }`, sem `dependencies`/`devDependencies`.
+*   **Type / Scope:** Marcador estático do GitHub Pages.
+*   **Rationale:** Evita filtragem Jekyll de pastas estáticas no deploy público.
+*   **Proposed Changes:** Arquivo vazio na raiz.
 
-#### 2. `.gitignore` (Create — Fase 1)
+#### 2. `.gitignore` *(Modify)*
 
-*   **Type / Scope:** Configuração Git.
-*   **Rationale:** Evita versionamento de cache Python, arquivos `.npy` temporários e capturas de tela.
-*   **Proposed Changes:** Ignorar `__pycache__/`, `*.pyc`, `*.npy`, `.DS_Store`, `tmp/` e `/tmp/sweep-book-shots/`.
+*   **Type / Scope:** Exclusões Git.
+*   **Rationale:** Preserva exclusões da v1 (`__pycache__/`, `*.pyc`, `*.npy`, `.DS_Store`, `tmp/`, `/tmp/sweep-book-shots/`) e exclui artefatos dev/CI do versionamento e do GitHub Pages.
+*   **Proposed Changes:** Adicionar `node_modules/`, `reports/` e `formal/.lake/`.
 
-#### 3. `verify_parity.py` (Create — Fase 1)
+#### 3. `package.json` *(Modify)*
 
-*   **Type / Scope:** Script CLI Python 3 (`numpy`, `scipy`) com dois subcomandos/modos.
-*   **Rationale:** Consolida em um único arquivo a geração reproduzível de `R_SUB` (`--generate`) e a auditoria *read-only* dos blocos Python embutidos na Metade 2 de `index.html` contra `js/sweep-engine.js`, garantindo que o código ensinado ao leitor seja o código testado.
+*   **Type / Scope:** Manifest Node (`>= 22.4.0`).
+*   **Rationale:** Mantém `test` e `test:visual` e expõe execução local determinística de Lean 4 e StrykerJS sem depender de rede.
+*   **Proposed Changes:** Preservar `"test"` e `"test:visual"`; adicionar `"test:mutation": "stryker run"`, `"test:formal": "bash formal/scripts/audit-proof.sh"` e `"devDependencies": { "@stryker-mutator/core": "^9.0.0" }`.
+
+#### 4. `stryker.config.json` *(Create)*
+
+*   **Type / Scope:** Configuração StrykerJS v9.
+*   **Rationale:** Evita varredura de diretórios irrelevantes nos sandboxes temporários, desabilita falsos sobreviventes em literais de texto e evita erro de `perTest` em runner por comando.
+*   **Proposed Changes:** JSON com `"testRunner": "command"`, `"commandRunner": { "command": "node --test tests/engines.test.js" }`, `"coverageAnalysis": "off"`, `"mutate": ["js/sweep-engine.js", "js/jl-lab-engine.js"]`, `"ignorePatterns": ["formal", "vendor", "reports", "tmp"]`, `"mutator": { "excludedMutations": ["StringLiteral"] }`, `"reporters": ["progress", "clear-text", "json"]`, `"thresholds": { "high": 90, "low": 85, "break": 85 }`, `"tempDirName": "tmp/stryker-tmp"`.
+
+#### 5. `formal/` — Harness Formal em Lean 4 Puro *(Create)*
+
+*   **Type / Scope:** Subprojeto Lean 4 puro (`leanprover/lean4:v4.13.0`, zero Mathlib4).
+*   **Rationale:** Prova todas as 11 proposições discretas/exatas no kernel evitando `Float` opaco, `native_decide` e vetores densos de 160.000 posições.
 *   **Proposed Changes:**
-    *   Parser de `index.html` (usando `html.parser` da biblioteca padrão) que extrai e concatena os blocos `<pre data-python-module="sweep-ref">` em namespace isolado no modo padrão; no modo `--generate` (usado na Fase 1 antes de `index.html` existir), utiliza a implementação equivalente embutida com `seed=42, v=8`.
-    *   **Contrato obrigatório dos blocos `<pre data-python-module="sweep-ref">` (sem código *top-level* executando `v=600` ou gravando arquivos):** Os blocos concatenados devem expor exclusivamente constantes (`ALPHABET`, `V_MAP`) e as 8 funções puras abaixo, que `verify_parity.py` invoca após `exec(code, ns)`:
-        *   `parse_multifasta(raw_text: str) -> list[str]`: retorna lista de sequências concatenadas por entrada `>` (ignorando linhas vazias e `\r`), descartando cabeçalhos.
-        *   `f_vigesimal(subseq: str) -> int` e `f_inverse(code: int, length: int = 2) -> str`.
-        *   `extract_spaced_coords(peptides: list[str]) -> list[tuple[int, int]]`: retorna pares únicos `(x, y)` 1-based ordenados por `(y - 1) * 400 + (x - 1)`, descartando janelas com caractere fora de `ALPHABET` inclusive no bit `0`.
-        *   `build_sparse_hdv(proteomes: list[list[str]]) -> scipy.sparse.csr_matrix`: constrói matriz esparsa `N × 160_000` binarizada (`M_b`, `data` todo igual a `1.0` após `sum_duplicates()`).
-        *   `build_srb(u: int = 160_000, v: int = 600, seed: int = 42, save_path: str | None = None) -> np.ndarray`: amostra `B = np.random.default_rng(seed).standard_normal((u, v))`, calcula `U, _, _ = np.linalg.svd(B, full_matrices=False)`, ajusta o sinal de cada coluna de `U` para tornar positivo o elemento de maior módulo, opcionalmente salva `.npy` se `save_path` não for `None`, e retorna `U` (`shape == (u, v)`).
-        *   `project_sweep(w_sparse: scipy.sparse.csr_matrix, r_s: np.ndarray) -> np.ndarray`: retorna `w_sparse @ r_s` (`shape == (N, v)`).
-        *   `cluster_upgma(vectors: np.ndarray) -> tuple[np.ndarray, np.ndarray]`: calcula matriz de distâncias euclidianas `N × N` e `linkage(..., method='average')`, retornando `(dist_matrix, Z)`.
-    *   `--generate`: chama `build_srb(160_000, 8, seed=42)` e imprime `UNION_INDICES` e `R_SUB` (`14 × 8`) formatados com precisão completa `float64` (`repr` / `:.17g`).
-    *   Modo padrão (auditoria *read-only*, sem modificar arquivos): extrai os blocos `data-python-module="sweep-ref"` de `index.html`, executa `build_srb(160_000, 8, seed=42)`, `build_sparse_hdv` sobre `[SeqA, SeqB, SeqC, SeqD]`, `project_sweep`, `cluster_upgma` e um 5º caso sintético `['MLAKVMLAKV']` (6 janelas deslizantes com 1 repetição) validando binarização `W_dup.nnz == 5` e `np.all(W_dup.data == 1.0)`; invoca `node` consultando `js/sweep-engine.js`; compara `R_SUB`, `W_s`, matriz de distâncias `4×4` e alturas UPGMA `Z[:, 2]` exigindo diferença máxima `<= 1e-6` e código de saída `1` em qualquer deriva.
+    *   `formal/lean-toolchain`: `leanprover/lean4:v4.13.0`.
+    *   `formal/lakefile.lean`: inicia com `import Lake` e `open Lake DSL`, declara ``package «sweep_formal»`` com ``leanOptions := #[⟨`autoImplicit, false⟩, ⟨`relaxedAutoImplicit, false⟩]`` e target padrão ``@[default_target] lean_lib «SWeePFormal» where roots := #[`SWeePFormal]``.
+    *   `formal/SWeePFormal.lean`: importa `SWeePFormal.Spec`, `SWeePFormal.Witnesses` e `SWeePFormal.Proofs`.
+    *   `formal/SWeePFormal/Spec.lean` *(namespace `SWeePFormal.Spec`, somente-leitura após Onda `Red`, hash registrado em `formal/Spec.sha256`)*:
+        *   Tipos e definições puras: `charToAA : Char → Option (Fin 20)` mapeando `V_MAP`; `vCode (c : Fin 20) : Nat := c.val + 1`; `fVigesimal : List (Fin 20) → Nat` e `fInverse (code r : Nat) : List (Fin 20)`; `toFortran (x y : Nat) : Nat := (y - 1) * 400 + (x - 1)`; `activeSupport11011 : List String → List Nat` (descartando janelas com `charToAA = none` e aplicando deduplicação `.eraseDups` garantindo `Nodup`); `globalWindowPos11011 : List String → String → Option Nat` (posição global 1-based da primeira ocorrência exata); `symmDiffCard {α : Type} [DecidableEq α] (a b : List α) : Nat`; `nthPrime (m : Nat) : Nat` (1-based `nthPrime 1 = 2`); `prodFirstPrimes (k : Nat) : Nat`; matrizes tipadas como `Fin u → Fin v → Int` e vetores binários por suporte sem duplicatas `(S : List (Fin u))` (`S.Nodup`).
+        *   Declara exatamente as **11 proposições `Prop`** (`def <nome>_stmt : Prop := ...`):
+            1. `vigesimal_bijection_stmt`: para todo `r ≥ 1` e `ds : List (Fin 20)` com `ds.length = r`, `1 ≤ fVigesimal ds ∧ fVigesimal ds ≤ 20^r ∧ fInverse (fVigesimal ds) r = ds`; e inversamente para todo `code` com `1 ≤ code ≤ 20^r`, `(fInverse code r).length = r ∧ fVigesimal (fInverse code r) = code`.
+            2. `ml_eq_213_stmt`: vinculado diretamente a `charToAA`: `match charToAA 'M', charToAA 'L' with | some m, some l => fVigesimal [m, l] = 213 ∧ fInverse 213 2 = [m, l] | _, _ => False`.
+            3. `fortran_index_bijection_stmt`: bijeção em grade `400 × 400` para `1 ≤ x, y ≤ 400` (`toFortran x y < 160000` e inversa exata `(idx % 400 + 1, idx / 400 + 1)`).
+            4. `mask_cardinalities_stmt`: `20^(2+2) = 160000 ∧ 20^(2+3) = 3200000 ∧ 20^(3+2) = 3200000 ∧ 4^(2+2) = 256`.
+            5. `binary_sq_dist_eq_symm_diff_stmt`: para todo `u : Nat` e suportes `a b : List Nat` com `a.Nodup`, `b.Nodup` e `∀ x ∈ a ++ b, x < u`, a soma em `Int` dos quadrados da diferença dos indicadores sobre `List.range u` equivale a `(symmDiffCard a b : Int)`.
+            6. `seq_abcd_sq_dists_stmt`: vinculado diretamente a `activeSupport11011` sobre os 4 proteomas literais (`seqA := activeSupport11011 ["MLAKVGR", "FPTWYCD"]`, `seqB := activeSupport11011 ["MLEKVGR", "FPTWYCD"]`, `seqC := activeSupport11011 ["FPTWYCD", "MLAKVGR"]`, `seqD := activeSupport11011 ["HNQSDCI", "ERHKNQP"]`), provando `symmDiffCard seqA seqB = 4 ∧ symmDiffCard seqA seqC = 0 ∧ symmDiffCard seqA seqD = 12`.
+            7. `mb_synteny_invariance_stmt`: para quaisquer listas de proteínas `p1 p2 : List String` com mesma contagem (`∀ s, p1.count s = p2.count s`), `∀ idx, idx ∈ activeSupport11011 p1 ↔ idx ∈ activeSupport11011 p2`.
+            8. `mr_breaks_synteny_counterexample_stmt`: vinculado a `globalWindowPos11011`, provando que para `"FPTWY"` entre `["MLAKVGR", "FPTWYCD"]` e `["FPTWYCD", "MLAKVGR"]` obtém-se `some 8` (`nthPrime 8 = 19`) vs. `some 1` (`nthPrime 1 = 2`), e `nthPrime 1 ≠ nthPrime 8`.
+            9. `vmap_permutation_preserves_w_dist_stmt`: para qualquer par inverso `π πInv : Fin 20 → Fin 20` (`∀ x, πInv (π x) = x ∧ π (πInv x) = x`) e suportes sem duplicatas `a b : List (Fin 20 × Fin 20 × Fin 20 × Fin 20)`, mapear cada quádrupla por `π` preserva `symmDiffCard`.
+            10. `float64_53bit_prime_threshold_stmt`: `prodFirstPrimes 13 < 2^53 ∧ 2^53 < prodFirstPrimes 14`.
+            11. `binary_row_sum_projection_exact_stmt`: para todo `u v : Nat`, `R : Fin u → Fin v → Int`, `S : List (Fin u)` com `S.Nodup` e `c : Fin v`, a soma completa em `List.finRange u` multiplicada pelo indicador `if r ∈ S then 1 else 0` equivale à soma apenas sobre `r ∈ S`.
+    *   `formal/SWeePFormal/Witnesses.lean` *(namespace `SWeePFormal.Witnesses`, fechado na Onda `Red`)*: testemunhas existenciais ($\exists$) concretas para cada hipótese universal não-trivial (`r ≥ 1`, `p1 ≠ p2` com mesma contagem `∀ s, p1.count s = p2.count s`, par inverso `π, πInv` não-identidade em `Fin 20`, matriz `R` com suporte `S.Nodup` não-vazio).
+    *   `formal/SWeePFormal/Proofs.lean` *(namespace `SWeePFormal.Proofs`)*: stub `theorem <nome> : SWeePFormal.Spec.<nome>_stmt := by sorry` na Onda `Red`; demonstrações completas na Onda `Green`.
+    *   `formal/SWeePFormal/Mutations.lean` *(namespace `SWeePFormal.Mutations`)*: exclusivamente **teoremas explícitos de refutação no kernel** (`theorem <nome>_refuted : ¬ <MutatedStmt> := ...`) usando contraexemplos concretos para declarações quantificadas (`code = 0, r = 1` ao omitir `1 ≤ code`; `S = [0, 0]` ao omitir `S.Nodup`; constante `π := fun _ => 0` ao omitir bijeção em `V_MAP`) e `by decide` para declarações fechadas negadas (`¬ ml_eq_213_no_plus1`), verificado sem `sorry`/`axiom` via `lake env lean -DwarningAsError=true SWeePFormal/Mutations.lean`.
+    *   `formal/scripts/audit-proof.sh`: entra em `formal/` (`cd "$(dirname "$0")/.."`), valida `sha256sum -c Spec.sha256`, roda `lake build`, bloqueia tokens proibidos (`sorry`, `axiom`, `native_decide`, `Lean.ofReduceBool`, `Lean.trustCompiler`, `sorryAx`) nos 6 arquivos formais (`lakefile.lean`, `SWeePFormal.lean`, `Spec.lean`, `Witnesses.lean`, `Proofs.lean` e `Mutations.lean`) **removendo comentários via lexer com estado** em Python/AWK (tratando strings com escapes, `--` e aninhamento `/- ... -/`), envia `import SWeePFormal` e `#check` / `#print axioms` via `lake env lean --stdin` para os **11 teoremas** em `SWeePFormal.Proofs` e para os teoremas em `SWeePFormal.Mutations` (validando vinculação exata de tipo com `Spec`, agrupando linhas envolvidas e aceitando apenas zero axiomas `does not depend on any axioms` ou subconjunto de `{propext, Classical.choice, Quot.sound}`), e executa `lake env lean -DwarningAsError=true SWeePFormal/Mutations.lean`.
 
-#### 4. `js/jl-lab-engine.js` (Create — Fase 2)
+#### 6. `vendor/katex/katex.min.js` e `vendor/katex/katex.min.css` *(Create)*
 
-*   **Type / Scope:** Motor matemático UMD puro (`window.JLLabEngine` e `module.exports`, zero acesso a DOM).
-*   **Rationale:** Executa experimentos determinísticos de alta dimensão para `#d09`, `#d10` e `#d12`.
+*   **Type / Scope:** Ativos estáticos locais do KaTeX (`katex@0.16.11`).
+*   **Rationale:** Garante versionamento determinístico e zero dependência de `node_modules/`.
+*   **Proposed Changes:** Obter a distribuição oficial pré-compilada de `katex@0.16.11` em `/tmp/katex-dist`, copiar `katex.min.js` para `vendor/katex/katex.min.js`, transformar `katex.min.css` removendo todos os `url(fonts/...woff)` e `url(fonts/...ttf)` com suas vírgulas separadoras órfãs em `src:` e substituindo todas as 20 entradas `url(fonts/...woff2)` por `data:font/woff2;base64,...` dentro de `vendor/katex/katex.min.css`, e remover `/tmp/katex-dist`.
+
+#### 7. `tests/engines.test.js` *(Modify)*
+
+*   **Type / Scope:** Suíte unitária Node (`node --test`).
+*   **Rationale:** Preserva o helper `dist160kFromActiveIndices` (expansão esparsa 160.000D usada nos testes de distância em `W`) e todos os **9 casos `test(...)` existentes** (`6` de `SWeePEngine` e `3` de `JLLabEngine`) e cobre os novos contratos, limites e casos negativos para superar `>= 85%` no StrykerJS.
 *   **Proposed Changes:**
-    *   Exports congelados (`deepFreeze`): `LIMITS = { uMin: 3, uMax: 500, vMin: 2, vMax: 48, nMin: 6, nMax: 30, epsMin: 0.05, epsMax: 0.50, seedMin: 0, seedMax: 4294967295 }`, `DEFAULTS = { u: 200, v: 24, n: 20, eps: 0.25, seed: 42 }`, `runExperiment`.
-    *   Validação em `runExperiment(opts = {})`: mescla campos `undefined` com `DEFAULTS`; exige inteiros finitos em `u, v, n, seed`, número finito em `eps`, dentro de `LIMITS` e com `v < u`; qualquer violação lança `RangeError`.
-    *   Ordem exata de amostragem: Mulberry32 inicializado com `seed >>> 0`; Box-Muller com piso `u1 = Math.max(u1, 1e-12)` gerando pares `(z0, z1)` sob demanda em ordem *row-major*: primeiro preenche $X \in \mathbb{R}^{n \times u}$ (vetores não-normalizados $\mathcal{N}(0, 1)^u$) e reinicia um novo par Box-Muller (descartando eventual `z1` excedente se `n * u` for ímpar) antes de preencher $B \in \mathbb{R}^{u \times v}$.
-    *   Ortonormalização: Gram-Schmidt Modificado sobre as $v$ colunas de $B$, dividindo pela norma $L_2$ de cada coluna residual (lançando erro explícito se norma $< 10^{-12}$) e ajustando o sinal da coluna `q_k` para tornar positivo seu elemento de maior módulo (consistente com a convenção da SVD).
-    *   Saída clonada: `{ params, orthogonalityMaxError, scaleFactorSqrtUOverV, angleHistogram: { bins, counts, meanDeg, stdDeg }, pairRatios, withinBandFraction }`, onde:
-        *   `orthogonalityMaxError = max_{a,b} |(Q^T Q)_{ab} - I_{ab}|`;
-        *   `scaleFactorSqrtUOverV = Math.sqrt(u / v)`;
-        *   `angleHistogram`: 18 faixas de `10°` (`bins[k] = { minDeg: k*10, maxDeg: (k+1)*10, centerDeg: k*10 + 5 }`, `0 <= theta <= 180`, com `180°` incluído no bin `17`), calculando $\theta_{ij} = \arccos(\text{clamp}(\frac{\langle x_i, x_j \rangle}{\|x_i\|\|x_j\|}, -1, 1)) \cdot \frac{180}{\pi}$ para todos os $n(n-1)/2$ pares, `meanDeg` e `stdDeg` populacional;
-        *   `pairRatios`: lista de `{ i, j, origDist, scaledProjDist, ratio, withinBand }` com `origDist = ||x_i - x_j||_2`, `scaledProjDist = Math.sqrt(u / v) * ||(x_i - x_j) Q||_2`, `ratio = origDist > 0 ? scaledProjDist / origDist : 1` e `withinBand = Math.abs(ratio - 1) <= eps`.
+    *   Adicionar testes negativos de `fInverse` (`(1, 0)`, `(1, -1)`, `(1, 1.5)`, `(1, true)`, `(true, 2)` lançando `RangeError`) e confirmar `fInverse(213) === 'ML'` (comprimento padrão `2`).
+    *   Adicionar cobertura de regressão/mutação sobre contratos congelados existentes: `extractSpacedCoords` (`null` e `[123]` $\to$ `RangeError`; `[]` $\to$ vazio), `extractContiguous5mers` (`null` e `[123]` $\to$ `RangeError`; `[]` $\to$ vazio), `fVigesimal` (`''`, `'MX'`, `123` $\to$ `RangeError`), `toFortranIndex` (`(1, 0)`, `(1, 401)`, `(1.5, 1)`, `(1, 1.5)` $\to$ `RangeError`), `computeDistanceMatrix` (`null`, `[]`, comprimentos desiguais e linha nula $\to$ `RangeError`), `computeUpgma` (`null`, 1 rótulo, dimensão incompatível $\to$ `RangeError`), e `JLLabEngine.runExperiment` (`[]`, `'bad'`, `{ eps: NaN }`, `{ eps: 0.04 }`, `{ eps: 0.51 }`, `{ eps: '0.25' }`, `{ u: 2 }`, `{ u: 501 }`, `{ v: 1 }`, `{ v: 49 }`, `{ n: 5 }`, `{ n: 31 }`, `{ seed: 0.5 }`, `{ seed: '0' }`, `{ seed: 4294967296 }`, `{ u: 10, v: 10 }` $\to$ `RangeError`; `null` e `{ seed: 0 }` retornando estado válido sem erro).
+    *   Cobrir `getStepState` em todos os passos `0..12`, estrutura recursiva completa de `upgmaTree` (`left`, `right`, `members`, `height`) e isolamento `cloneDeep` (mutar retornos de `getCase`, `getAllProjected`, `getStepState` e `JLLabEngine.runExperiment()`).
+    *   Validar `Object.isFrozen` raso e aninhado (`MASK_PRESETS['11011']`, `ALPHABET_SPECS.protein`, `ORGANISM_BASELINES.protein.viral`, `CASES.SeqA.peptides`, `R_SUB[0]`); testar `computeMaskOccupancy` em `0` (`=== 0`), `1e-12` (`Math.abs(val - 1e-12) < 1e-22`), `-1`, `NaN`, `Infinity` e `'0'` (`RangeError`); e testar `classifyMaskAlert` nos limiares isolados (`(0.14, 500) -> 'ok'`, `(0.15, 500) -> 'warn'`, `(0.49, 500) -> 'warn'`, `(0.5, 500) -> 'critical'`, `(0, 1024) -> 'warn'`).
+    *   Testar `computeMaskMetrics` cobrindo todas as 5 máscaras (`11011`, `11111`, `110011`, `1110111`, `111000011`), IDs inválidos (`RangeError`), `('protein', '11011', 'viral')` (`'ok'`, `732.421875 MiB`), `('protein', '11011', 'bacterial')` (`'critical'`, `loadRatio === 7.9`), `('dna', '11011', 'bacterial')` (`'critical'`, `u = 256`), `('protein', '111000011', 'bacterial')` (`'warn'`, `loadRatio === 0.39`), `('protein', '1110111', 'eukaryotic')` (`'warn'`, `u = 64000000`) e `('rna', '11011', 'viral')` (`alphabetSize === 4`).
+    *   Testar `computeMrCoords` (entradas inválidas $\to$ `RangeError`; `['MLAK']`/`['XMLAK']` com `totalResidues: 4|5` e `coords: []`; `epsPrime === 0` retornando `value === 1`; `['MLAKVMLAKV']` verificando `positions: [1, 6]`, `lambda: 2`, `Math.abs(coord.value - Math.pow(26, 0.5 / 2)) <= 1e-12`; fronteira multi-proteína em `m = 8`; descarte no *gap*) e `getMrEpsilonState` (`RangeError` em inválido; equivalência com `getAllProjected()` em `0`; quebra de sintenia `distMatrix[0][2] > 0` em `0.5` e `1.0`).
 
-#### 5. `js/sweep-engine.js` (Create — Fase 2)
+#### 8. `js/sweep-engine.js` *(Modify)*
 
-*   **Type / Scope:** Motor matemático UMD puro (`window.SWeePEngine` e `module.exports`, zero acesso a DOM).
-*   **Rationale:** Centraliza indexação vigesimal, janelas `11011` vs. `11111`, submatriz `R_SUB` e UPGMA sobre `SeqA..SeqD`, sem incluir parser *multiFASTA* arbitrário (reservado ao Python).
+*   **Type / Scope:** Motor matemático UMD puro.
+*   **Rationale:** Estende de forma aditiva preservando todas as APIs congeladas, compartilha o laço de projeção na submatriz `14×8` (`R_SUB`) entre `PRECOMPUTED` e `getMrEpsilonState`, elimina ramificações inatingíveis e isola apenas as 3 linhas de exportação UMD do StrykerJS.
 *   **Proposed Changes:**
-    *   Constantes exportadas e congeladas: `ALPHABET = 'ARNDCQEGHILKMFPSTWYV'`, `V_MAP` (`A:1..V:20`), `CASE_IDS = ['SeqA', 'SeqB', 'SeqC', 'SeqD']`, `MAX_STEP = 12`, `V_SIM = 8`, `SVD_SEED = 42`, `UNION_INDICES` (14 inteiros ordenados 0-based), `R_SUB` (`14 × 8` copiada da Fase 1), `CASES`:
-        *   `SeqA`: `{ id: 'SeqA', label: 'Seq A', role: 'Referência', fasta: '>pep1\nMLAKVGR\n>pep2\nFPTWYCD', peptides: ['MLAKVGR', 'FPTWYCD'], description: '...' }`
-        *   `SeqB`: `{ id: 'SeqB', label: 'Seq B', role: 'Mutação no bit 0', fasta: '>pep1\nMLEKVGR\n>pep2\nFPTWYCD', peptides: ['MLEKVGR', 'FPTWYCD'], description: '...' }`
-        *   `SeqC`: `{ id: 'SeqC', label: 'Seq C', role: 'Sintenia invertida', fasta: '>pep2\nFPTWYCD\n>pep1\nMLAKVGR', peptides: ['FPTWYCD', 'MLAKVGR'], description: '...' }`
-        *   `SeqD`: `{ id: 'SeqD', label: 'Seq D', role: 'Outgroup', fasta: '>pep1\nHNQSDCI\n>pep2\nERHKNQP', peptides: ['HNQSDCI', 'ERHKNQP'], description: '...' }`
-    *   APIs puras exportadas:
-        *   `fVigesimal(subseq)`: exige string não vazia composta apenas por caracteres em `ALPHABET` (senão lança `RangeError`); retorna inteiro `1 + sum((V_MAP[s[j]] - 1) * 20^j)`.
-        *   `fInverse(code, length = 2)`: exige inteiros com `length >= 1` e `1 <= code <= 20^length` (senão lança `RangeError`); retorna string decodificada.
-        *   `toFortranIndex(x, y)`: exige inteiros `1 <= x, y <= 400` (senão lança `RangeError`); retorna `(y - 1) * 400 + (x - 1)` (`row = x - 1`, `col = y - 1`).
-        *   `extractSpacedCoords(peptides)`: recebe `string[]` (lança `RangeError` se não for array de strings); varre janelas de 5 resíduos por peptídeo, descartando qualquer janela onde qualquer uma das 5 posições — **inclusive a posição central `2` (bit `0`)** — esteja fora de `ALPHABET`; retorna `{ occurrences: [{ peptideIndex, start, window5, sp, sq, x, y, fortranIndex }], activeCoords: [{ x, y, fortranIndex }] }` com `activeCoords` deduplicado e ordenado por `fortranIndex` (implementando $M_b \in \{0, 1\}$).
-        *   `extractContiguous5mers(peptides)`: mesma política de descarte para janelas de 5 resíduos válidos; retorna lista única ordenada de strings de 5 letras.
-        *   `computeDistanceMatrix(vectors)`: retorna matriz simétrica `N × N` de distâncias euclidianas.
-        *   `computeUpgma(labels, distMatrix)`: executa UPGMA usando critério de distância média aritmética entre todos os pares de folhas dos dois clusters (`height = d(C_1, C_2)`, equivalente a `linkage(..., method='average')`), retornando `{ merges: [{ step, leftId, rightId, height, size, members }], root }`, onde `leftId`/`rightId` são IDs de nó e `root` é árvore aninhada `{ id, label, members, height, left, right }`.
-    *   Máquina de estados: `getCase(caseId)`, `getAllProjected()` (retorna `{ cases: { SeqA..SeqD: { ws: number[8], activeCount: number } }, distMatrix }`), e `getStepState(caseId, step)`: valida `caseId` e inteiro `0..12` com `RangeError` e retorna `{ caseId, label, step, stage, activeWindowIndex, window5, sp, sq, x, y, fortranIndex, preservedSpacedRatio, preservedContigRatio, activeCoords, wActiveIndices, ws, distMatrix, upgmaMergesShown, upgmaTree }` onde:
-        *   `0..5`: `stage = 'scan'`, inspecionam janelas `0..5` (`11011` vs. `11111`), com `preservedSpacedRatio = |activeCoords(case) ∩ activeCoords(SeqA)| / 6`, `preservedContigRatio = |contig5mers(case) ∩ contig5mers(SeqA)| / 6`, `ws = null`, `distMatrix = null`, `upgmaMergesShown = []`, `upgmaTree = null`;
-        *   `6`: `stage = 'matrix'`, campos individuais de janela (`activeWindowIndex`, `window5`, `sp`, `sq`, `x`, `y`, `fortranIndex`) iguais a `null`, exibe `activeCoords` do mapa esparso `400×400` de $M_b$;
-        *   `7`: `stage = 'hdv'`, campos de janela `null`, exibe `wActiveIndices` em `order='F'`;
-        *   `8`: `stage = 'project'`, exibe `ws` ($\mathbb{R}^8$);
-        *   `9`: `stage = 'distances'`, exibe `ws` e `distMatrix` (`4×4`);
-        *   `10..12`: `stage = 'upgma'`, exibem `ws`, `distMatrix` e `upgmaMergesShown` com as `step - 9` primeiras fusões (`10` = fusão 1 `h1=0,000000`, `11` = até fusão 2 `h2=0,015718`, `12` = todas as 3 fusões `h3=0,037330` e `upgmaTree` completo).
+    *   Anotar as 3 linhas de guarda da exportação UMD pelo padrão sintático: `// Stryker disable next-line BlockStatement,ConditionalExpression,EqualityOperator,LogicalOperator` antes de `if (typeof module === 'object' && module.exports) {`, `// Stryker disable next-line BlockStatement,ConditionalExpression,EqualityOperator` antes de `if (typeof window !== 'undefined') {`, e `// Stryker disable next-line ConditionalExpression,EqualityOperator` antes de `})(typeof window !== 'undefined' ? window : globalThis, function () {` (mantendo o `BlockStatement` da fábrica ativo).
+    *   Exportar e congelar (`deepFreeze`) `MASK_PRESETS` (objeto indexado `'11011'|'11111'|'110011'|'1110111'|'111000011'` com `{ id, label, mask, alpha, beta, gamma }`), `ALPHABET_SPECS` (`protein` $20$, `dna` $4$, `rna` $4$) e `ORGANISM_BASELINES` (`protein` e `nucleic` para `viral`, `bacterial` e `eukaryotic`).
+    *   `computeMaskOccupancy(loadRatio)`: valida finito `>= 0` (`RangeError`) e retorna `-Math.expm1(-loadRatio)`.
+    *   `classifyMaskAlert(occupancyFraction, bMatrixMiB)`: valida entradas finitas não negativas e retorna `'critical'` (`>= 0.5`), `'warn'` (`>= 0.15` ou `bMatrixMiB >= 1024`), ou `'ok'`.
+    *   `computeMaskMetrics(alphabetId, maskId, baselineId)`: valida chaves (`RangeError`), computa `k = alpha + gamma + beta`, `activeBits = alpha + beta`, `matrixRows = alphabetSize ** alpha`, `matrixCols = alphabetSize ** beta`, `u = alphabetSize ** activeBits`, `bMatrixMiB = (u * 600 * 8) / (1024 ** 2)` (referente à matriz aleatória $B_{u \times 600}$ em `Float64`), `nWindows = baseline.numSequences * Math.max(0, baseline.meanLength - k + 1)`, `loadRatio = nWindows / u`, `occupancyFraction = computeMaskOccupancy(loadRatio)` e `alertLevel = classifyMaskAlert(occupancyFraction, bMatrixMiB)`.
+    *   Extrair helper interno `projectWeightedCoords(weightedCoords)` (somando `row[col] * value` sobre `R_SUB_ROW_BY_INDEX`), reutilizado por `PRECOMPUTED` (peso `1`) e `getMrEpsilonState(epsPrime)` (peso `coord.value`).
+    *   Helper incremental `getNthPrimes(count)` + `computeMrCoords(peptides, epsPrime)` (validando strings não vazias e `epsPrime` numérico finito em `[0, 1]`, pulando primos quando `epsPrime === 0` ou vazio, e calculando `m = offsets[occ.peptideIndex] + occ.start + 1` e média geométrica logarítmica) e `getMrEpsilonState(epsPrime)` (retornando `{ epsPrime, cases, distMatrix, upgma }` com `cases[caseId] = { ws, activeCount: res.coords.length, activeCoords: res.coords }`).
 
-#### 6. `tests/engines.test.js` (Create — Fase 2)
+#### 9. `js/jl-lab-engine.js` *(Modify)*
 
-*   **Type / Scope:** Suíte `node --test` sem dependências externas.
-*   **Rationale:** Valida determinismo, fronteiras de erro, paridade matemática pura e invariantes de ambos os motores antes de construir a UI.
+*   **Type / Scope:** Motor matemático UMD puro do Laboratório JL.
+*   **Rationale:** Preserva comportamento integral de Gram–Schmidt e banda JL, eliminando mutantes inatingíveis na exportação UMD ou cópia interna redundante na onda `Audit`.
 *   **Proposed Changes:**
-    *   `SWeePEngine`: imutabilidade (`Object.isFrozen`) de constantes; `RangeError` em `fVigesimal('')`, `fVigesimal('MX')`, `fInverse(0, 2)`, `fInverse(401, 2)`, `toFortranIndex(0, 1)`, `toFortranIndex(401, 1)`, `getCase('invalid')`, `getStepState('SeqA', -1)`, `getStepState('SeqA', 13)`; `fVigesimal('ML') === 213` e `fInverse(213, 2) === 'ML'`; `toFortranIndex(213, 392)` correto; descarte de janelas com `X` ou `*` em todas as 5 posições incluindo índice `2` (`bit 0`); deduplicação binária ($M_b = 1$) para sequência com janela repetida `['MLAKVMLAKV']`; sobrevivência `4/6` (`11011`) vs `3/6` (`11111`) entre `SeqA` e `SeqB`; `d(SeqA, SeqC) === 0`; distâncias em 160.000D (`0`, `2`, `sqrt(12)`) e em 8D (`<= 1e-6`); exatamente 3 fusões UPGMA com alturas `[0, 0.015718, 0.037330]` (`<= 1e-6`).
-    *   `JLLabEngine`: imutabilidade de `LIMITS` e `DEFAULTS`; determinismo com mesma `seed`; aplicação de `DEFAULTS` quando omitidos; `RangeError` para `u = 2`, `v >= u`, `n = 5`, `eps = 0.6` e não-inteiros; `orthogonalityMaxError < 1e-10`; para `u = 500, v = 24, n = 25, seed = 42`, `|angleHistogram.meanDeg - 90| < 2.0`; monotonicidade de concentração na banda (`withinBandFraction` em `v = 40` maior que em `v = 4` para `u = 300, n = 25, eps = 0.15, seed = 42`).
+    *   Anotar as 3 linhas de guarda da exportação UMD pelo mesmo padrão sintático do Alvo #8 (`BlockStatement` mantido ativo na linha final da fábrica).
+    *   Substituir a chamada interna redundante `cloneDeep(params)` sobre objeto recém-criado em `runExperiment()` por `Object.assign({}, params)` (removendo a função interna não utilizada para evitar mutantes órfãos no StrykerJS).
 
-#### 7. `css/styles.css` (Create — Fase 3)
+#### 10. `verify_parity.py` *(Modify)*
 
-*   **Type / Scope:** Folha de estilos única do livro offline.
-*   **Rationale:** Unifica tokens visuais e estilos de componentes em um único CSS (eliminando dois arquivos para uma única página), incorporando a identidade clara de [livro-ilustrado-biologia.html](file:///home/rasert/workspace/SecondBrain/01_Projetos/ia-aplicada-bioinformatica-ufpr/livro-ilustrado-biologia.html) com contenção estrita para `>= 1024 px`.
-*   **Proposed Changes:** Tokens `:root` (`--bg-paper: #faf9f6`, `--bg-card: #ffffff`, `--bg-soft: #f1f5f9`, `--ink: #0f172a`, `--ink-muted: #475569`, `--border: #e2e8f0`, acentos por Ato I–IV e Metade 2), tipografia de sistema sem fontes remotas, `.reading-progress`, grid `.book-shell` (`270px minmax(0, 1fr)` com `min-inline-size: 0` no `main`), `.chapter-nav` `sticky` com classe `.active`, `.chapter-card`, `.callout` (`.warn`/`.alert`), fórmulas em HTML/CSS (`inline-flex`), `.table-wrapper` e `.code-card` com `overflow-x: auto` local, destaque sintático estático Python, botões com estado de cópia, palcos `[data-widget="jl-lab"]` e `[data-widget="sweep-sim"]`, e `@media (prefers-reduced-motion: reduce)`.
-
-#### 8. `index.html` (Create — Fase 3)
-
-*   **Type / Scope:** Documento HTML5 principal (`file://`).
-*   **Rationale:** Entrega o livro completo em duas metades com âncoras semânticas, SVGs inline, blocos Python testáveis e ganchos `data-testid` estáveis para `book-ui.js` e `tests/visual-check.mjs`.
+*   **Type / Scope:** Script Python 3 (`numpy`, `scipy`) com `--generate` e `run_audit()`.
+*   **Rationale:** Fecha a brecha de validação negativa em `f_inverse` e audita $M_r$ sem alterar o retorno deduplicado de `#py-block-2` nem o projetor linear `ns["project_sweep"]`.
 *   **Proposed Changes:**
-    *   Estrutura: `lang="pt-BR"`, `<link rel="icon" href="data:,">`, `<link rel="stylesheet" href="css/styles.css">`, scripts `<script defer>` em ordem (`js/jl-lab-engine.js`, `js/sweep-engine.js`, `js/book-ui.js`).
-    *   Sumário lateral fixo apontando para as seções `#d01`..`#d13`, `#lab-jl`, `#sim-sweep`, `#metade-2-python` e `#quadro-llm` (último item testado pelo *scrollspy*).
-    *   Metade 1: 4 Atos cobrindo `#d01`–`#d13`, os 4 quadros de alerta do artigo original, alternâncias declarativas (`[data-toggle-group="d01|d08|d11"]` com botões `[data-state]` e painéis `[data-panel]`), palco `[data-widget="jl-lab"]` (sliders `[data-jl-param="u|v|n|eps"]`, leituras `[data-testid="jl-mean-deg"]`, `[data-testid="jl-ortho-err"]`, `[data-testid="jl-within-band"]`, SVGs `[data-testid="jl-hist-svg"]` e `[data-testid="jl-scatter-svg"]`) e palco `[data-widget="sweep-sim"]` (botões `[data-sweep-case="SeqA|SeqB|SeqC|SeqD"]`, `[data-testid="sweep-prev|sweep-next|sweep-play|sweep-reset"]`, `[data-testid="sweep-step-label"]` com `aria-live="polite"`, `[data-testid="sweep-decoded-coord"]`, SVGs `[data-testid="sweep-matrix-svg|sweep-ws-svg|sweep-tree-svg"]`).
-    *   Metade 2: blocos `<pre id="py-block-1..N" data-python-module="sweep-ref">` contendo **exclusivamente definições puras** (as constantes `ALPHABET`/`V_MAP` e as 8 funções do contrato de `verify_parity.py`, sem chamadas *top-level* de execução `v=600` ou escrita em disco) + bloco ilustrativo `<pre id="py-usage">` (sem `data-python-module`) demonstrando a chamada completa parametrizada em `v = 600` com aviso de `~2–3 GB` de RAM, `.npy`, binarização em `scipy.sparse.csr_matrix` com `sum_duplicates()` e `data[:] = 1`; botões `[data-copy-target="py-block-K"]` (e `py-usage`) com `[data-copy-status]`; nota explícita de log-space para $M_r$ ($\exp(\frac{\varepsilon_{\text{primo}}}{\lambda}\sum_{m \in J}\ln P_m)$) com limite de 53 bits em `Float64`; e quadro comparativo de 5 eixos em `#quadro-llm`.
+    *   Preservar `--generate`, parser `<pre data-python-module="sweep-ref">` e `run_audit()`.
+    *   Atualizar `load_js_ground_truth()` para emitir também `mr05: eng.getMrEpsilonState(0.5)` e `dupMr: eng.computeMrCoords(['MLAKVMLAKV'], 0.5)`.
+    *   Em `run_audit()`: testar erro esperado (`ValueError`) para `f_inverse(1, 0)`, `f_inverse(1, -1)`, `f_inverse(1, True)`, `f_inverse(1, 1.5)` e `f_inverse(True, 2)` espelhado no Node.
+    *   Definir `sieve_primes(count)` (retornando os *primeiros `count` primos*, e `[]` se `count == 0`) e `compute_mr_reference(peptides, eps_prime, v_map, f_vigesimal_fn)` no próprio `verify_parity.py` (devolvendo matriz esparsa `csr_matrix` `1×160.000` compatível com `ns["project_sweep"]`); validar `["MLAKVMLAKV"]` ($\lambda = 2$) contra `dupMr`, projetar `SeqA..SeqD` em `eps_prime = 0.5` sobre `ns["build_srb"](u=160_000, v=8, seed=42, save_path=None)` (`ns["project_sweep"]` + `ns["cluster_upgma"]`), e validar `dist_matrix` e alturas UPGMA contra `mr05` dentro de `TOLERANCE = 1e-6`.
 
-#### 9. `js/book-ui.js` (Create — Fase 3)
+#### 11. `css/styles.css` *(Modify)*
 
-*   **Type / Scope:** Controlador de interface IIFE inicializado em `DOMContentLoaded` (`stateless`).
-*   **Rationale:** Conecta interações declarativas, atualização dos dois laboratórios via SVGs inline e cópia offline sem acoplamento matemático no DOM.
+*   **Type / Scope:** Folha de estilos única offline.
+*   **Rationale:** Alinha estilos com `h2 -> h3 -> h4 -> h5`, garante responsividade `< 1024px` após todas as regras de `1120px` e protege KaTeX, tabelas largas e SVGs em telas estreitas (`390×844`).
 *   **Proposed Changes:**
-    *   Barra de progresso e *scrollspy* aplicando classe `.active` no link correspondente e ativando `#quadro-llm` quando `scrollY + innerHeight >= scrollHeight - 4`.
-    *   Alternadores declarativos para `d01`, `d08`, `d11` trocando `[aria-pressed]` e visibilidade de `[data-panel]`.
-    *   Controlador de `[data-widget="jl-lab"]`: mantém `v <= Math.min(48, u - 1)` ao ajustar `u`, usa `requestAnimationFrame` para coalescer eventos `input` dos sliders e redesenha os SVGs `[data-testid="jl-hist-svg"]` (com marcador em `90°`) e `[data-testid="jl-scatter-svg"]` (eixo horizontal `x = origDist`, eixo vertical `y = ratio` e banda horizontal `[1 - eps, 1 + eps]`).
-    *   Controlador de `[data-widget="sweep-sim"]`: gerencia estado `{ caseId: 'SeqA', step: 0, timerId: null }`; `Reproduzir` avança a cada `900 ms` (se acionado em `step === 12`, reinicia em `0` e inicia reprodução), interrompe automaticamente o timer ao alcançar `step === 12` ou ao acionar `prev`, `next`, `reset` ou troca de `caseId`; células clicáveis `[data-coord="X,Y"]` no mapa esparso atualizam `[data-testid="sweep-decoded-coord"]` usando `SWeePEngine.fInverse`; o dendrograma SVG em `[data-testid="sweep-tree-svg"]` desenha 4 trilhas horizontais fixas e destaca a fusão `h = 0,000` em `x_base` sem sobrepor `Seq A` e `Seq C`.
-    *   Controlador de cópia offline (`[data-copy-target]`): quando `window.location.protocol === 'file:'` ou `!window.isSecureContext`, executa diretamente o fallback síncrono com `<textarea>` temporário + `select()` + `document.execCommand('copy')` (atualizando `[data-copy-status]` com confirmação se `true` ou instrução `Ctrl+C` se `false`); caso contrário usa `navigator.clipboard.writeText` com fallback equivalente.
+    *   Remover `.math-eq`, `.math-var`, `.math-frac` e `.math-sum`, preservando `.math-card`.
+    *   Substituir `.act-banner` por `.stage-banner h2` (`font-family: Georgia, serif`), ajustar `.chapter-card > h3` e `h4`/`h5`, remover dependência de `<h2>` nu fora dos banners; adicionar `.stage-section` (`display: flex; flex-direction: column; gap: 1.85rem; min-inline-size: 0`), `scroll-margin-top: 1.5rem` sobre `.chapter-card, h4[id], [data-panel][id], [id^="eq-"]`, `.katex-display { overflow-x: auto; overflow-y: hidden; max-inline-size: 100%; padding-block: 0.25rem; }`, `min-inline-size: 0` em `.chapter-card, .callout, .lab-panel, .chart-card, .stage-svg-box, .toggle-panel`, `overflow-wrap: anywhere` em `.chapter-card, .callout`, combinador direto `.figure-svg-wrap > svg, .stage-svg-box > svg, .chart-card > svg`, e `.table-wrapper { overflow-x: auto; max-inline-size: 100%; }`.
+    *   Estilizar com `flex-wrap: wrap; gap: 0.5rem` a barra `.sweep-jumps-bar`, `.code-card-head`, a linha de cabeçalho de passo do `#sim-sweep` e o grupo de botões de cenários/reset do `#lab-jl`; estilizar `[data-toggle-group="stage4-ext"]`, `#ext-mascara`, `#ext-mr-epsilon` e estados `[data-testid="ext-mask-alert"]` (`alert--ok`, `alert--warn`, `alert--critical`).
+    *   **Ao final do arquivo** (após `@media (max-width: 1120px)`): `@media (max-width: 1023px)` (`grid-template-columns: minmax(0, 1fr)` em `.book-shell`, `.chapter-nav { position: static; max-block-size: none; overflow-y: visible; }`) e `@media (max-width: 640px)` (`.sliders-grid` e `.kpi-grid` em `minmax(0, 1fr)`).
 
-#### 10. `tests/visual-check.mjs` (Create — Fase 4)
+#### 12. `index.html` *(Modify)*
 
-*   **Type / Scope:** Harness headless CDP sobre WebSocket nativo do `Node >= 22.4` (sem `node_modules`).
-*   **Rationale:** Valida execução real via `file://` nos 4 viewports desktop garantindo isolamento offline, integridade de SVGs e funcionamento dos fluxos interativos.
-*   **Proposed Changes:** Reaproveitar padrão de `findChrome(env.CHROME_PATH | caminhos padrão Linux/macOS)`, `launchChrome` (flags `--headless=new`, `--allow-file-access-from-files`, `CHROME_NO_SANDBOX=1`) e cliente `CDP` de [visual-check.mjs](file:///home/rasert/workspace/anticancer-peptides/tests/visual-check.mjs), encerrando com código `1` se Chrome/Chromium não for encontrado. Em `1024×768`, `1280×720`, `1440×900` e `1920×1080`, abre `file://.../index.html` verificando: bloqueio de URLs fora de `['file:', 'data:', 'blob:', 'about:']`; zero `console.error`/`pageerror`; `scrollWidth <= innerWidth`; zero elementos `<canvas>`; *scrollspy* ativando `.active` em `#quadro-llm` no fim da página; cliques de alternância em `d01`/`d08`/`d11` alterando `[aria-pressed]` e `[data-panel]` ativo; alteração dos sliders `u` e `v` no Lab JL atualizando `[data-testid="jl-mean-deg"]` e `[data-testid="jl-within-band"]`; navegação completa `0..12` em `SeqA` e troca para `SeqB`/`SeqC`/`SeqD` + clique em célula `[data-coord]` no Simulador SWeeP; clique em `[data-copy-target]` atualizando `[data-copy-status]`; e checagem de zero textos SVG fora do `viewBox` via `getCTM()`/`getBBox()` após `scrollIntoView()` nos estados base, alternados e finais (`step = 6, 8, 12`).
+*   **Type / Scope:** Documento HTML5 principal.
+*   **Rationale:** Entrega o livro completo em 5 Estágios, todas as Eq. 1–9 e nota $M_r$ em KaTeX offline, ganchos estáveis e blocos Python padronizados.
+*   **Proposed Changes:**
+    *   `<head>`: `<link rel="stylesheet" href="vendor/katex/katex.min.css">` antes de `css/styles.css`; `<script defer src="vendor/katex/katex.min.js">` antes dos scripts locais em `js/`.
+    *   `.book-header`: pílula `"5 Estágios · Eq. 1–9 + 2 Labs"`.
+    *   `.chapter-nav`: atualizar de 17 para **19 links** (`17 - 2 + 4 = 19`: removendo `#d03` e `#d05`, promovendo `#lab-jl` já presente na v1 para capítulo `<h3>`, e incluindo `#nivelamento-aritmetico`, `#nivelamento-geometrico`, `#guia-pratico` e `#diagnostico-falhas`, encerrando em `#quadro-llm`).
+    *   `<main>`: 5 `<section class="stage-section" id="stage-1..5">` iniciando com `<header class="stage-banner"><h2>...</h2></header>`; capítulos em `<h3>` (extraindo `#lab-jl` para `<section id="lab-jl" class="chapter-card"><h3>`); subseções `#d03`, `#d05`, `#eq-1`–`#eq-9`, exemplo interno do `#metade-2-python` e cabeçalho da subseção tabulada em `#sim-sweep` usando `<h4>`.
+    *   Migrar todas as equações (`#eq-1`–`#eq-9` e caixa `Nota Matemática · Estabilidade de M_r em Espaço Logarítmico`) para `data-tex="<latex>"` em `<span>` *inline* curtos e `data-tex-block="<latex>"` em `<div>` em bloco (ASCII `N_{\text{cod}}` e fallback textual no DOM; `<pre>`/`<code>` preservados sem `data-tex`); envolver todas as tabelas comparativas, de diagnóstico e `.sim-dist-table` (inclusive em `#ext-mr-epsilon`) em `<div class="table-wrapper">`; padronizar citações IEC (`~732,4 MiB`, `~190,7 GiB`, `~2–3 GiB`); apresentar Alertas #1–#4 autocontidos na ordem narrativa.
+    *   `#lab-jl`: envolver `[data-jl-preset="200,4"]`, `[data-jl-preset="500,48"]` e `[data-testid="jl-reset"]` em contêiner flex com `flex-wrap: wrap`.
+    *   `#sim-sweep`: adicionar `[data-sweep-jump="0|6|7|8|9|10"]`; contêiner `[data-toggle-group="stage4-ext"]` com `[data-state="mascara"]` / `[data-state="mr-epsilon"]`, colocando `id="ext-mascara"` e `id="ext-mr-epsilon"` exclusivamente nos painéis `<div data-panel="mascara" id="ext-mascara">` e `<div data-panel="mr-epsilon" id="ext-mr-epsilon">` (títulos `<h5>` internos sem `id`), controles `<select>` `[data-ext-alphabet]`, `[data-ext-mask]`, `[data-ext-profile]` e `[data-ext-eps]`, e saídas `[data-testid="ext-mask-*"]` e `[data-testid="ext-mr-*"]`.
+    *   `#metade-2-python` (`#py-block-2`): preservar `f_inverse` com validação **prévia** de `length` (`int`, não `bool`, `>= 1`) antes de `20 ** length` e validação de `code`, mantendo `data-python-module="sweep-ref"` exclusivo de `#py-block-1..5`.
 
-#### 11. `README.md` (Create — Fase 4)
+#### 13. `js/book-ui.js` *(Modify)*
+
+*   **Type / Scope:** Controlador de interface IIFE offline.
+*   **Rationale:** Garante renderização KaTeX segura antes do layout, corrige bugs de `< 1024px`, `reduced-motion` e `Lab JL`, e conecta `#sim-sweep` / Estágio 4 com reuso direto.
+*   **Proposed Changes:**
+    *   `renderMath()`: verificar `window.katex?.render`; iterar `[data-tex], [data-tex-block]`, extrair `const tex = (el.getAttribute('data-tex-block') || el.getAttribute('data-tex') || '').trim();` e `const displayMode = el.hasAttribute('data-tex-block');`, pular `<pre>`/`<code>` ou vazios, renderizar em `try/catch`; chamar em `DOMContentLoaded` e acionar `refreshProgress()` / `refreshSpy()` quando `document.fonts.ready` resolver.
+    *   `initReadingProgress()`: exigir `!window.matchMedia('(prefers-reduced-motion: reduce)').matches` antes de retornar função *no-op* na ramificação nativa CSS; retornar `refresh()` na ramificação JS.
+    *   `initScrollspy()`: substituir `scrollIntoView()` por ajuste de `nav.scrollTop` apenas quando `window.getComputedStyle(nav).position === 'sticky'`; retornar `refresh()`.
+    *   `initToggleGroups()`: filtrar `[data-state]` e `[data-panel]` com `.closest('[data-toggle-group]') === group`.
+    *   `initJLLab()`: executar `clampVForU` sincronamente no `input` de `uSlider` e **antes** de gravar `vSlider.value` nos presets/reset; cancelar `rafId` em `renderNow()`.
+    *   Extrair helper `renderDistanceMatrix(tbodyEl, distMatrix)` compartilhado entre `#sim-sweep` e `#ext-mr-epsilon`.
+    *   `initSweepSimulator()`: nos cliques em `[data-sweep-jump]`, validar `Number.isInteger(targetStep) && targetStep >= 0 && targetStep <= engine.MAX_STEP`, chamar `stopPlay()`, atualizar `state.step`, sincronizar `state.selectedCoord` (`null` se `targetStep < 6`; se `targetStep >= 6`, manter `state.selectedCoord` caso `state.selectedCoord && st.activeCoords.some(c => c.fortranIndex === state.selectedCoord.fortranIndex)`, senão `st.activeCoords[0] || null`), e atualizar igualmente `selectedCoord` ao trocar `[data-sweep-case]` com `state.step >= 6`; sincronizar `aria-pressed`/`.active` de `[data-sweep-jump]` (`btnStep === state.step`) dentro de `renderAll()`.
+    *   `initStage4Extensions()`: conectar `#ext-mascara` via `computeMaskMetrics` formatando as 8 saídas com `formatPt`/`toLocaleString('pt-BR')` (`ext-mask-k`, `ext-mask-dims`, `ext-mask-u`, `ext-mask-ram` em `MiB`/`GiB`, `ext-mask-windows`, `ext-mask-ratio`, `ext-mask-occupancy`, `ext-mask-alert` mapeado por `alertLevel`); conectar `#ext-mr-epsilon` via `getMrEpsilonState` (`ext-mr-eps-val`, `ext-mr-dist-table` e `ext-mr-upgma-list` com helper estático `formatCaseLabel(id)` que mapeia `SeqA..SeqD` para `Seq A..Seq D` e preserva clusters intermediários `C1`, `C2`); renderizar ambos os painéis no `DOMContentLoaded`.
+
+#### 14. `tests/visual-check.mjs` *(Modify)*
+
+*   **Type / Scope:** Harness headless CDP (`Node >= 22.4.0`).
+*   **Rationale:** Audita execução real `file://` sem flags permissivas de CORS, valida fontes KaTeX em painéis ocultos e testa responsividade e novas interações.
+*   **Proposed Changes:**
+    *   Remover `'--allow-file-access-from-files'` de `launchChrome()`.
+    *   Atualizar `svgContainmentProbe`: filtrar SVGs com `!s.closest('.katex')`.
+    *   Auditar fontes (`document.fonts.ready`, normalizando aspas): zero `status === 'error'` e `status === 'loaded'` para `KaTeX_Main` e `KaTeX_Math` no carregamento inicial e após alternar todos os grupos de abas.
+    *   Testar `[768, 1024]` e `[390, 844]` além dos 4 viewports desktop: `overflowX === false`, e validar que rolagem ao fim do documento (`behavior: 'instant'` + `await rafs()`) mantém `window.scrollY > 0` em viewport estreito.
+    *   Estender o Bloco 2 de testes interativos existentes (`svgContainmentProbe` e abas): validar `d01|d08|d11` e `stage4-ext`, clamping `u -> v` e `[data-jl-preset]` no Lab JL, `[data-sweep-jump]` interrompendo `Reproduzir`, e atualizações em `#ext-mascara` e `[data-ext-eps]` sem mutar `[data-testid="sweep-tree-svg"]`.
+
+#### 15. `README.md` *(Modify)*
 
 *   **Type / Scope:** Documentação do repositório.
-*   **Rationale:** Explica uso offline imediato em desktop, estrutura dos arquivos e execução das verificações.
-*   **Proposed Changes:** Instruções de abertura direta de `index.html` (`file://`), mapa de arquivos e comandos `npm test`, `python3 verify_parity.py` (ou `uv run --with numpy --with scipy verify_parity.py`) e `npm run test:visual` (`CHROME_PATH`, `CHROME_NO_SANDBOX`).
+*   **Rationale:** Mantém instruções e backlog sincronizados com a v2.
+*   **Proposed Changes:** Documentar jornada em 5 Estágios, abertura dual (`file://` e GitHub Pages com `.nojekyll`), comandos de verificação (`npm test`, `python3 verify_parity.py`, `npm run test:visual`, `npm run test:mutation` e `npm run test:formal` exigindo `elan` / Lean 4 `v4.13.0` em dev/CI), e manter a seção de melhorias futuras alinhada a `## Future Improvements`.
 
-#### 12. `./docs/designs/sweep-interactive-book.md` (Maintain — Fase 4)
+--------------------------------------------------------------------------------
 
-*   **Type / Scope:** Documento de design arquivado no repositório.
-*   **Rationale:** Mantém esta especificação sincronizada e rastreável dentro do repositório criado.
-*   **Proposed Changes:** Preservar este documento atualizado em `./docs/designs/sweep-interactive-book.md`.
+## Verification Plan
 
-### Verification Plan
-
-*   **Fase 1 (`verify_parity.py --generate`):** Gera `UNION_INDICES` e `R_SUB` (`14 × 8`) sem erros numéricos.
-*   **Fase 2 (`npm test`):** `node --test tests/engines.test.js` aprova 100% dos casos positivos, negativos (`RangeError`), descarte no bit `0`, binarização de janela repetida, convergência angular (`|meanDeg - 90| < 2.0` em `u=500`), monotonicidade de preservação JL (`v=40 > v=4` em `eps=0.15`) e paridade de alturas UPGMA (`<= 1e-6`).
-*   **Fase 3 (`python3 verify_parity.py` ou `uv run --with numpy --with scipy verify_parity.py`):** Extrai os blocos Python de `index.html`, valida binarização `M_b` e comprova deriva `<= 1e-6` frente a `js/sweep-engine.js` com código de saída `0`.
-*   **Fase 4 (`npm run test:visual`):** Auditoria CDP sobre `file://.../index.html` nos 4 viewports desktop aprova zero requisições fora de `file:`, `data:`, `blob:`, `about:`, zero erros de console/runtime, zero overflow horizontal, zero `<canvas>`, zero textos SVG fora do `viewBox` em todos os estados inspecionados, e sucesso em todas as interações e cópia.
-*   **Manual Smoke Check (`file://`):** Abrir `index.html` por duplo clique em navegador desktop sem flags extras para confirmar cópia offline em origem `null` e navegação contínua até `#quadro-llm`.
+*   **Provas Formais (`npm run test:formal`):** digest de `Spec.lean` íntegro, `lake build` código `0`, zero tokens proibidos nos arquivos formais (após lexer de comentários), `#check` e `#print axioms` válidos para todos os 11 teoremas e teoremas de refutação, e saída `0` de `lake env lean -DwarningAsError=true SWeePFormal/Mutations.lean`.
+*   **Testes Unitários (`npm test`):** 100% de aprovação nos 9 casos preservados e nos novos testes definidos no Alvo #7.
+*   **Paridade Python–JS (`uv run --with numpy --with scipy python3 verify_parity.py`):** saída `0`, concordância `<= 1e-6` em `M_b`, `M_r` (`0.5`) e `["MLAKVMLAKV"]`, mais rejeição negativa simétrica de `f_inverse`.
+*   **Testes de Mutação (`npm run test:mutation`):** escore global `>= 85%` em `js/sweep-engine.js` e `js/jl-lab-engine.js` com zero mutantes críticos sobreviventes nas fórmulas centrais.
+*   **Auditoria Visual Headless (`npm run test:visual`):** 4 viewports desktop + `[768, 1024]` e `[390, 844]`, zero requisições externas em `file://` sem flags permissivas, zero falhas em `document.fonts`, fontes carregadas em abas visíveis e ocultas, zero `overflowX`, zero `<canvas>` e todas as interações verdes.
+*   **Deploy Estático Limpo:** `git status --short` confirmando ausência de `node_modules/`, `reports/` e `formal/.lake/` versionados, além de abertura manual por duplo clique em `file://`.
 
 --------------------------------------------------------------------------------
 
