@@ -578,7 +578,7 @@
         var pepIdx = st.activeWindowIndex < 3 ? 0 : 1;
         var winInPep = st.activeWindowIndex % 3;
         return {
-          badge: 'Estágio 1/6 · Varredura Spaced Words (' + (st.activeWindowIndex + 1) + '/6)',
+          badge: 'Bloco 1/6 · Varredura Spaced Words (' + (st.activeWindowIndex + 1) + '/6)',
           text: caseInfo.label + ' (' + caseInfo.role + '): lendo janela #' + (st.activeWindowIndex + 1) +
             ' no peptídeo ' + (pepIdx + 1) + ' (posição ' + (winInPep + 1) + '): "' + st.window5 +
             '". Máscara 11011 extrai esquerda s_p = "' + st.sp + '" → X = ' + st.x +
@@ -587,35 +587,35 @@
       }
       if (st.stage === 'matrix') {
         return {
-          badge: 'Estágio 2/6 · Matriz Esparsa Binária M_b (400×400)',
+          badge: 'Bloco 2/6 · Matriz Esparsa Binária M_b (400×400)',
           text: 'Todas as ' + st.activeCoords.length + ' coordenadas únicas de ' + caseInfo.label +
             ' foram marcadas com 1 em M_b (repetições saturam em 1). Clique em qualquer ponto ativo do mapa ao lado para decodificá-lo via f⁻¹.'
         };
       }
       if (st.stage === 'hdv') {
         return {
-          badge: 'Estágio 3/6 · Vetor de Alta Dimensão W (160.000D, order="F")',
+          badge: 'Bloco 3/6 · Vetor de Alta Dimensão W (160.000D, order="F")',
           text: 'A matriz 400×400 é desenrolada coluna por coluna no padrão Fortran: idx = (Y − 1)·400 + (X − 1). Apenas ' +
             st.wActiveIndices.length + ' posições de 160.000 valem 1; o restante é zero.'
         };
       }
       if (st.stage === 'project') {
         return {
-          badge: 'Estágio 4/6 · Projeção Ortogonal W_s = W · R_s (160.000D → 8D)',
+          badge: 'Bloco 4/6 · Projeção ortonormal W_s = W · R_s (160.000D → 8D)',
           text: 'Como W é binário e esparso, W · R_s soma apenas as ' + st.wActiveIndices.length +
-            ' linhas ativas da base quase-ortonormal R_s. A dimensão cai 20.000× mantendo a assinatura geométrica.'
+            ' linhas ativas da base ortonormal R_s. A dimensão cai 20.000× (160.000 → 8); com v = 8 a geometria é preservada só aproximadamente — veja o Cap. 3.1.'
         };
       }
       if (st.stage === 'distances') {
         return {
-          badge: 'Estágio 5/6 · Matriz de Distâncias Euclidianas em R^8',
+          badge: 'Bloco 5/6 · Matriz de Distâncias Euclidianas em R^8',
           text: 'Comparamos os 4 proteomas projetados (Seq A..D). Observe que d(Seq A, Seq C) = 0,000000 (invariância à ordem dos peptídeos) e d(Seq A, Seq B) = 0,015718 reflete a mutação no bit 0.'
         };
       }
       var mergeIdx = st.step - 10;
       var m = st.upgmaMergesShown[mergeIdx];
       return {
-        badge: 'Estágio 6/6 · Agrupamento UPGMA (Fusão ' + (mergeIdx + 1) + '/3)',
+        badge: 'Bloco 6/6 · Agrupamento UPGMA (Fusão ' + (mergeIdx + 1) + '/3)',
         text: 'Fusão UPGMA #' + m.step + ': unimos ' + m.leftId + ' + ' + m.rightId + ' na altura média h = ' +
           formatPt(m.height, 6) + ' formando {' + m.members.join(', ') + '}.'
       };
@@ -1214,7 +1214,7 @@
     }
   }
 
-  /* 5b. Extensões do Estágio 4 (#ext-mascara e #ext-mr-epsilon) */
+  /* 5b. Extensões da Parte III (#ext-mascara e #ext-mr-epsilon) */
   function initStage4Extensions() {
     if (!window.SWeePEngine) return;
     var engine = window.SWeePEngine;
@@ -1295,15 +1295,208 @@
     }
   }
 
+  /* 6. Controle único de modo de leitura (derivado do DOM, sem persistência) + compensação de rolagem */
+  function initReadingMode(refreshProgress, refreshSpy) {
+    var btnIni = document.querySelector('[data-reading-mode="iniciante"]');
+    var btnDir = document.querySelector('[data-reading-mode="direta"]');
+    var statusEl = document.querySelector('.reading-mode-status');
+
+    function managedDetails() {
+      return Array.prototype.slice.call(
+        document.querySelectorAll('details[data-details-kind="nivelamento"], details[data-details-kind="aprofundamento"]')
+      );
+    }
+
+    function syncFromDom() {
+      var list = managedDetails();
+      var openCount = 0;
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].open) openCount++;
+      }
+      var allOpen = list.length > 0 && openCount === list.length;
+      var allClosed = list.length > 0 && openCount === 0;
+      if (btnIni) {
+        btnIni.setAttribute('aria-pressed', allOpen ? 'true' : 'false');
+        btnIni.classList.toggle('active', allOpen);
+      }
+      if (btnDir) {
+        btnDir.setAttribute('aria-pressed', allClosed ? 'true' : 'false');
+        btnDir.classList.toggle('active', allClosed);
+      }
+    }
+
+    function findAnchor() {
+      var candidates = document.querySelectorAll(
+        'header.stage-banner, .chapter-card > h3, h4[id], .math-card, .lab-panel, .code-card, .figure-card, .table-wrapper, .chapter-card > p'
+      );
+      var fallback = null;
+      for (var i = 0; i < candidates.length; i++) {
+        var el = candidates[i];
+        if (el.closest('details, [hidden]')) continue;
+        var rect = el.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) continue;
+        if (rect.top >= 0 && rect.top < window.innerHeight) {
+          return el;
+        }
+        if (!fallback && rect.bottom > 0 && rect.top < window.innerHeight) {
+          fallback = el;
+        }
+      }
+      return fallback;
+    }
+
+    function applyBatchMode(targetOpen) {
+      var list = managedDetails();
+      var changed = false;
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].open !== targetOpen) {
+          changed = true;
+          break;
+        }
+      }
+
+      var hasScroll = window.scrollY > 0;
+      var marco = hasScroll ? findAnchor() : null;
+      var before = marco ? marco.getBoundingClientRect().top : null;
+
+      for (var j = 0; j < list.length; j++) {
+        list[j].open = targetOpen;
+      }
+
+      if (marco && before !== null) {
+        var after = marco.getBoundingClientRect().top;
+        var currentScrollY = window.scrollY;
+        if (currentScrollY > 0) {
+          window.scrollTo({
+            top: Math.max(0, currentScrollY + (after - before)),
+            behavior: 'instant'
+          });
+        }
+      }
+
+      syncFromDom();
+      if (changed && statusEl) {
+        statusEl.textContent = targetOpen
+          ? 'Modo Iniciante ativado: nivelamentos abertos'
+          : 'Modo Leitura Direta ativado: nivelamentos recolhidos';
+      }
+      if (typeof refreshProgress === 'function') refreshProgress();
+      if (typeof refreshSpy === 'function') refreshSpy();
+    }
+
+    if (btnIni) {
+      btnIni.addEventListener('click', function () {
+        applyBatchMode(true);
+      });
+    }
+    if (btnDir) {
+      btnDir.addEventListener('click', function () {
+        applyBatchMode(false);
+      });
+    }
+
+    document.addEventListener('toggle', function (ev) {
+      var t = ev.target;
+      if (!t || t.tagName !== 'DETAILS') return;
+      syncFromDom();
+      if (typeof refreshProgress === 'function') refreshProgress();
+      if (typeof refreshSpy === 'function') refreshSpy();
+    }, true);
+
+    syncFromDom();
+    return { syncFromDom: syncFromDom };
+  }
+
+  /* 7. Autoabertura de contêineres fechados/ocultos para âncoras internas */
+  function resolveHashTarget(rawHash) {
+    if (!rawHash || rawHash === '#') return null;
+    var rawId = rawHash.charAt(0) === '#' ? rawHash.slice(1) : rawHash;
+    if (!rawId) return null;
+    var decoded;
+    try {
+      decoded = decodeURIComponent(rawId);
+    } catch (_err) {
+      return null;
+    }
+    if (!decoded) return null;
+    return document.getElementById(decoded);
+  }
+
+  function initAnchorContainers(syncReadingMode, refreshProgress, refreshSpy) {
+    function openTargetContainers(target) {
+      if (!target) return;
+      var det = target.closest('details');
+      if (det && !det.open) {
+        det.open = true;
+      }
+      var panel = target.closest('[data-panel]');
+      if (panel && panel.hasAttribute('hidden')) {
+        var group = panel.closest('[data-toggle-group]');
+        var stateVal = panel.getAttribute('data-panel');
+        if (group && stateVal) {
+          var btns = group.querySelectorAll('[data-state]');
+          for (var i = 0; i < btns.length; i++) {
+            if (btns[i].closest('[data-toggle-group]') === group && btns[i].getAttribute('data-state') === stateVal) {
+              btns[i].click();
+              break;
+            }
+          }
+        }
+      }
+      if (typeof syncReadingMode === 'function') syncReadingMode();
+      if (typeof refreshProgress === 'function') refreshProgress();
+      if (typeof refreshSpy === 'function') refreshSpy();
+    }
+
+    document.addEventListener('click', function (ev) {
+      var a = ev.target && ev.target.closest ? ev.target.closest('a[href^="#"]') : null;
+      if (!a) return;
+      var target = resolveHashTarget(a.getAttribute('href'));
+      if (target) openTargetContainers(target);
+    });
+
+    window.addEventListener('hashchange', function () {
+      var target = resolveHashTarget(window.location.hash);
+      if (!target) return;
+      openTargetContainers(target);
+      target.scrollIntoView({ block: 'start', behavior: 'instant' });
+      if (typeof refreshProgress === 'function') refreshProgress();
+      if (typeof refreshSpy === 'function') refreshSpy();
+    });
+
+    return openTargetContainers;
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
+    if (typeof performance !== 'undefined' && typeof performance.mark === 'function') {
+      performance.mark('sweep:init-start');
+    }
     renderMath();
     var refreshProgress = initReadingProgress();
     var refreshSpy = initScrollspy();
     initToggleGroups();
+    var modeApi = initReadingMode(refreshProgress, refreshSpy);
+    var openTargetContainers = initAnchorContainers(modeApi.syncFromDom, refreshProgress, refreshSpy);
     initJLLab();
     initSweepSimulator();
     initStage4Extensions();
     initCopyButtons();
+
+    var initialTarget = resolveHashTarget(window.location.hash);
+    if (initialTarget) {
+      openTargetContainers(initialTarget);
+      initialTarget.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+    refreshProgress();
+    refreshSpy();
+
+    if (typeof performance !== 'undefined' && typeof performance.mark === 'function') {
+      performance.mark('sweep:init-end');
+      if (typeof performance.measure === 'function') {
+        performance.measure('sweep:init', 'sweep:init-start', 'sweep:init-end');
+      }
+    }
+
     if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
       document.fonts.ready.then(function () {
         refreshProgress();

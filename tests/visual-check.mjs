@@ -860,8 +860,312 @@ async function main() {
       features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }]
     });
 
-    // Bloco 5: Erros de runtime e tráfego externo
-    section('Bloco 5 — Erros de runtime e isolamento offline');
+    // Bloco 5: Modo de leitura, compensação, âncoras e narração (2b)
+    section('Bloco 5 — Modo de leitura, compensação, scrollspy, âncoras e narração');
+
+    // 5.1 Leitura Direta em todos os viewports do Inventário + Iniciante (estado 3)
+    for (const [w, h] of VIEWPORTS) {
+      await setViewport(w, h);
+      await coldLoad();
+      const statusInit = await cdp.eval(`document.querySelector('.reading-mode-status')?.textContent.trim() || ''`);
+      if (statusInit !== '') fail(`${w}×${h}: .reading-mode-status deveria iniciar vazia, veio "${statusInit}"`);
+
+      const direct = await cdp.eval(`(() => {
+        const btn = document.querySelector('[data-reading-mode="direta"]');
+        const ini = document.querySelector('[data-reading-mode="iniciante"]');
+        if (!btn || !ini) return { missing: true };
+        btn.click();
+        const nivOpen = Array.from(document.querySelectorAll('details[data-details-kind="nivelamento"]')).some((d) => d.open);
+        const aprfOpen = Array.from(document.querySelectorAll('details[data-details-kind="aprofundamento"]')).some((d) => d.open);
+        const errataOpen = Array.from(document.querySelectorAll('details[data-details-kind="errata"]')).some((d) => d.open);
+        return {
+          nivOpen,
+          aprfOpen,
+          errataOpen,
+          pressedDireta: btn.getAttribute('aria-pressed'),
+          pressedIni: ini.getAttribute('aria-pressed'),
+          overflowX: document.documentElement.scrollWidth > window.innerWidth,
+          status: document.querySelector('.reading-mode-status')?.textContent.trim() || ''
+        };
+      })()`);
+      await rafs();
+      if (
+        direct.missing || direct.nivOpen || direct.aprfOpen || direct.errataOpen ||
+        direct.pressedDireta !== 'true' || direct.pressedIni !== 'false' || direct.overflowX || !direct.status
+      ) {
+        fail(`${w}×${h} Leitura Direta falhou: ${JSON.stringify(direct)}`);
+      } else {
+        ok(`${w}×${h}: Leitura Direta fechou niv/aprf, preservou erratas, 0 overflow`);
+      }
+
+      // Restaurar Iniciante + erratas abertas (Estado 3)
+      const restIni = await cdp.eval(`(() => {
+        const ini = document.querySelector('[data-reading-mode="iniciante"]');
+        ini.click();
+        document.querySelectorAll('details[data-details-kind="errata"]').forEach((d) => { d.open = true; });
+        const nivClosed = Array.from(document.querySelectorAll('details[data-details-kind="nivelamento"]')).some((d) => !d.open);
+        const aprfClosed = Array.from(document.querySelectorAll('details[data-details-kind="aprofundamento"]')).some((d) => !d.open);
+        const katexCount = document.querySelectorAll('.katex').length;
+        const texCount = document.querySelectorAll('[data-tex], [data-tex-block]').length;
+        const rawLatex = /\\\\;|\\\\varepsilon|\\\\prod|\\\\sum|\\\\mathbb/.test(document.body.innerText);
+        return {
+          nivClosed,
+          aprfClosed,
+          pressedIni: ini.getAttribute('aria-pressed'),
+          overflowX: document.documentElement.scrollWidth > window.innerWidth,
+          katexMatch: katexCount === texCount,
+          rawLatex
+        };
+      })()`);
+      await rafs();
+      if (restIni.nivClosed || restIni.aprfClosed || restIni.pressedIni !== 'true' || restIni.overflowX || !restIni.katexMatch || restIni.rawLatex) {
+        fail(`${w}×${h} Iniciante restaurado + erratas falhou: ${JSON.stringify(restIni)}`);
+      }
+      await fontAudit(`${w}×${h} (Iniciante + erratas)`);
+    }
+
+    // 5.2 Estado misto, Errata isolada, Reclique idempotente (1280×720)
+    await setViewport(1280, 720);
+    await coldLoad();
+    const statesCheck = await cdp.eval(`(() => {
+      const ini = document.querySelector('[data-reading-mode="iniciante"]');
+      const dir = document.querySelector('[data-reading-mode="direta"]');
+      const statusEl = document.querySelector('.reading-mode-status');
+      const status0 = statusEl.textContent;
+      ini.click(); // Reclique idempotente na carga
+      const afterReclickLoad = {
+        ini: ini.getAttribute('aria-pressed'),
+        dir: dir.getAttribute('aria-pressed'),
+        status: statusEl.textContent
+      };
+      dir.click();
+      const statusAfterDir = statusEl.textContent;
+      // Abrir 1 niv manualmente (Estado misto)
+      const niv1 = document.querySelector('#niv-conjuntos');
+      niv1.open = true;
+      niv1.dispatchEvent(new Event('toggle'));
+      const afterMixed = {
+        ini: ini.getAttribute('aria-pressed'),
+        dir: dir.getAttribute('aria-pressed'),
+        status: statusEl.textContent
+      };
+      // Errata isolada não altera aria-pressed nem status
+      const err1 = document.querySelector('#errata-eq3');
+      err1.open = true;
+      err1.dispatchEvent(new Event('toggle'));
+      const afterErrata = {
+        ini: ini.getAttribute('aria-pressed'),
+        dir: dir.getAttribute('aria-pressed'),
+        status: statusEl.textContent
+      };
+      return { status0, afterReclickLoad, statusAfterDir, afterMixed, afterErrata };
+    })()`);
+    if (
+      statesCheck.status0 !== '' ||
+      statesCheck.afterReclickLoad.ini !== 'true' ||
+      statesCheck.afterReclickLoad.dir !== 'false' ||
+      statesCheck.afterReclickLoad.status !== '' ||
+      statesCheck.afterMixed.ini !== 'false' ||
+      statesCheck.afterMixed.dir !== 'false' ||
+      statesCheck.afterMixed.status !== statesCheck.statusAfterDir ||
+      statesCheck.afterErrata.ini !== 'false' ||
+      statesCheck.afterErrata.dir !== 'false' ||
+      statesCheck.afterErrata.status !== statesCheck.statusAfterDir
+    ) {
+      fail(`Estados do seletor (misto/errata/reclique) falharam: ${JSON.stringify(statesCheck)}`);
+    } else {
+      ok('Estado misto, errata isolada e reclique idempotente aprovados');
+    }
+
+    // 5.3 Compensação, Fim de página, Sem salto e Scrollspy após troca (1280×720)
+    await coldLoad();
+    await cdp.eval(`(() => {
+      ['niv-conjuntos', 'niv-base20', 'niv-primos-float64'].forEach((id) => {
+        const d = document.getElementById(id);
+        if (d) {
+          const sp = document.createElement('div');
+          sp.setAttribute('data-test-spacer', '1');
+          sp.style.height = '400px';
+          d.appendChild(sp);
+        }
+      });
+    })()`);
+    await rafs();
+
+    // Sem salto com scrollY = 0
+    const noJump = await cdp.eval(`(() => {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      document.querySelector('[data-reading-mode="direta"]').click();
+      return window.scrollY;
+    })()`);
+    if (noJump !== 0) fail(`Sem salto falhou com scrollY = 0 (foi para ${noJump})`);
+    else ok('Sem salto em scrollY = 0 preservado');
+
+    // Restaurar iniciante e rolar ao interior de #sec-matrizes-mr-mb (com [data-panel][hidden] na Parte II)
+    await cdp.eval(`document.querySelector('[data-reading-mode="iniciante"]').click()`);
+    await rafs();
+    const compPrep = await cdp.eval(`(() => {
+      const sec = document.querySelector('#sec-matrizes-mr-mb');
+      const eq8 = document.querySelector('#eq-8');
+      if (!sec || !eq8) return { missing: true };
+      const targetTop = window.scrollY + eq8.getBoundingClientRect().top - 10;
+      window.scrollTo({ top: targetTop, behavior: 'instant' });
+      const candidates = Array.from(document.querySelectorAll(
+        'header.stage-banner, .chapter-card > h3, h4[id], .math-card, .lab-panel, .code-card, .figure-card, .table-wrapper, .chapter-card > p'
+      ));
+      const vis = (el) => {
+        if (el.closest('details, [hidden]')) return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && 0 <= r.top && r.top < window.innerHeight;
+      };
+      const marco = candidates.find(vis);
+      if (!marco) return { noMarco: true };
+      window.__testMarco = marco;
+      window.__testMarcoBefore = marco.getBoundingClientRect().top;
+      return {
+        scrollY: window.scrollY,
+        h3Top: sec.querySelector('h3').getBoundingClientRect().top,
+        threshold: window.innerHeight * 0.28,
+        marcoBefore: window.__testMarcoBefore,
+        marcoChapter: marco.closest('.chapter-card')?.id
+      };
+    })()`);
+    await cdp.eval(`document.querySelector('[data-reading-mode="direta"]').click()`);
+    await rafs();
+    const compAfter = await cdp.eval(`(() => {
+      const m = window.__testMarco;
+      const activeLink = document.querySelector('.chapter-nav a.active')?.getAttribute('href');
+      return {
+        marcoAfter: m ? m.getBoundingClientRect().top : null,
+        activeLink,
+        collapsed: !document.getElementById('niv-conjuntos')?.open
+      };
+    })()`);
+    const drift = compAfter.marcoAfter === null ? 999 : Math.abs(compAfter.marcoAfter - compPrep.marcoBefore);
+    if (
+      compPrep.missing || compPrep.noMarco ||
+      !(compPrep.h3Top <= compPrep.threshold) ||
+      !compAfter.collapsed ||
+      drift > 2 ||
+      compAfter.activeLink !== '#' + compPrep.marcoChapter
+    ) {
+      fail(`Compensação/Scrollspy falhou: ${JSON.stringify({ compPrep, compAfter, drift })}`);
+    } else {
+      ok(`Compensação (desvio=${drift.toFixed(2)} px <= 2 px) e Scrollspy (${compAfter.activeLink}) aprovados`);
+    }
+
+    // Fim de página (scrollY no máximo)
+    await cdp.eval(`document.querySelector('[data-reading-mode="iniciante"]').click()`);
+    await rafs();
+    const endComp = await cdp.eval(`(() => {
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+      document.querySelector('[data-reading-mode="direta"]').click();
+      const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      return { scrollY: window.scrollY, maxScroll };
+    })()`);
+    if (Math.abs(endComp.scrollY - endComp.maxScroll) > 2) {
+      fail(`Fim de página falhou: ${JSON.stringify(endComp)}`);
+    } else {
+      ok(`Fim de página respeitou clamp (${endComp.scrollY} === ${endComp.maxScroll})`);
+    }
+
+    // 5.4 Hash inexistente e Âncoras (#errata-eq3, #niv-column-major, #ext-mascara, #ext-mr-epsilon)
+    await coldLoad();
+    await cdp.eval(`(() => {
+      location.hash = '#nao-existe';
+      location.hash = '#%E0%A4%A';
+    })()`);
+    await rafs();
+    ok('Hash inexistente e URI malformada tratados sem exceções');
+
+    for (const anchorId of ['errata-eq3', 'niv-column-major', 'ext-mascara', 'ext-mr-epsilon']) {
+      // via clique em <a href> temporário em Leitura Direta
+      await coldLoad();
+      const viaClick = await cdp.eval(`(() => {
+        document.querySelector('[data-reading-mode="direta"]').click();
+        const a = document.createElement('a');
+        a.href = '#${anchorId}';
+        a.textContent = 'tmp';
+        document.querySelector('#guia-pratico').appendChild(a);
+        a.click();
+        const t = document.getElementById('${anchorId}');
+        const det = t.closest('details');
+        return {
+          exists: !!t,
+          detOpen: det ? det.open : true,
+          panelHidden: t.hasAttribute('hidden'),
+          rectH: t.getBoundingClientRect().height
+        };
+      })()`);
+      // via hashchange
+      await coldLoad();
+      await cdp.eval(`(() => {
+        document.querySelector('[data-reading-mode="direta"]').click();
+        location.hash = '#${anchorId}';
+      })()`);
+      await rafs();
+      const viaHashChange = await cdp.eval(`(() => {
+        const t = document.getElementById('${anchorId}');
+        const det = t.closest('details');
+        return { detOpen: det ? det.open : true, panelHidden: t.hasAttribute('hidden'), rectH: t.getBoundingClientRect().height };
+      })()`);
+      // via hash inicial no carregamento
+      await navigate('about:blank');
+      await navigate(PAGE_URL + '#' + anchorId);
+      const viaInitial = await cdp.eval(`(() => {
+        const t = document.getElementById('${anchorId}');
+        const det = t.closest('details');
+        const activeCount = document.querySelectorAll('.chapter-nav a.active').length;
+        return { detOpen: det ? det.open : true, panelHidden: t.hasAttribute('hidden'), rectH: t.getBoundingClientRect().height, activeCount };
+      })()`);
+      if (
+        !viaClick.exists || !viaClick.detOpen || viaClick.panelHidden || !(viaClick.rectH > 0) ||
+        !viaHashChange.detOpen || viaHashChange.panelHidden || !(viaHashChange.rectH > 0) ||
+        !viaInitial.detOpen || viaInitial.panelHidden || !(viaInitial.rectH > 0) || viaInitial.activeCount < 1
+      ) {
+        fail(`Âncora #${anchorId} falhou: ${JSON.stringify({ viaClick, viaHashChange, viaInitial })}`);
+      } else {
+        ok(`Âncora #${anchorId}: abertura automática (clique, hashchange, inicial) aprovada`);
+      }
+    }
+
+    // 5.5 Narração do simulador (passos 0..12, Bloco X/6, zero Estágio em #parte-3)
+    await coldLoad();
+    const narrationRes = await cdp.eval(`(() => {
+      const p3 = document.querySelector('#parte-3');
+      document.querySelector('[data-sweep-jump="0"]')?.click();
+      const stepLogs = [];
+      for (let s = 0; s <= 12; s++) {
+        if (s > 0) document.querySelector('[data-testid="sweep-next"]').click();
+        const narEls = document.querySelectorAll('.sim-narration');
+        const badge = document.querySelector('.sim-narration .sim-step-badge')?.textContent || '';
+        const text = document.querySelector('.sim-narration')?.textContent || '';
+        const hasEstagio = /est[áa]gio/i.test(p3.textContent);
+        stepLogs.push({ s, narCount: narEls.length, badge, text, hasEstagio });
+      }
+      return stepLogs;
+    })()`);
+    const badSteps = narrationRes.filter((l) => l.hasEstagio || l.narCount !== 1 || !l.badge.includes('Bloco '));
+    const step8 = narrationRes.find((l) => l.s === 8);
+    const step9 = narrationRes.find((l) => l.s === 9);
+    const expectedStep8 = 'A dimensão cai 20.000× (160.000 → 8); com v = 8 a geometria é preservada só aproximadamente — veja o Cap. 3.1.';
+    if (
+      badSteps.length ||
+      !step8 ||
+      !step8.badge.includes('Projeção ortonormal') ||
+      !step8.text.includes('base ortonormal R_s') ||
+      step8.text.includes('quase-ortonormal') ||
+      !step8.text.includes(expectedStep8) ||
+      !step9 ||
+      !step9.text.includes('0,015718')
+    ) {
+      fail(`Narração do simulador falhou: bad=${JSON.stringify(badSteps)}, step8=${JSON.stringify(step8)}, step9=${JSON.stringify(step9)}`);
+    } else {
+      ok('Narração do simulador (passos 0..12, Bloco X/6, passo 8 ortonormal e zero Estágio) aprovada');
+    }
+
+    // Bloco 6: Erros de runtime e tráfego externo
+    section('Bloco 6 — Erros de runtime e isolamento offline');
     if (runtimeErrors.length) {
       for (const err of runtimeErrors) fail(err);
     } else {
