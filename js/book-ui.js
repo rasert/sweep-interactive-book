@@ -108,7 +108,7 @@
     return update;
   }
 
-  /* 2. Scrollspy acessível (.active + aria-current + guarda do rodapé para #quadro-llm) */
+  /* 2. Scrollspy acessível (.active + aria-current + guarda do rodapé para #sec-licenca-ccby) */
   function initScrollspy() {
     var nav = document.querySelector('.chapter-nav');
     var navLinks = Array.prototype.slice.call(document.querySelectorAll('.chapter-nav a[href^="#"]'));
@@ -124,7 +124,8 @@
     if (!entries.length) return noop;
 
     function setActiveId(activeId) {
-      var isSticky = nav && window.getComputedStyle(nav).position === 'sticky';
+      var sidebarEl = nav ? (nav.closest('.book-sidebar') || nav) : null;
+      var isSticky = sidebarEl && window.getComputedStyle(sidebarEl).position === 'sticky';
       for (var k = 0; k < entries.length; k++) {
         var isMatch = entries[k].id === activeId;
         entries[k].link.classList.toggle('active', isMatch);
