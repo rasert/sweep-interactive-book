@@ -61,6 +61,154 @@ const CANON = {
   pyBlocks: ['py-block-1', 'py-block-2', 'py-block-3', 'py-block-4', 'py-block-5']
 };
 
+const CHAPTER_ID_BY_NUM = {
+  '1.1': 'sec-problema-biologico',
+  '1.2': 'sec-alignment-free',
+  '1.3': 'sec-visao-sweep',
+  '2.1': 'sec-entrada-multifasta',
+  '2.2': 'sec-palavras-espacadas',
+  '2.3': 'sec-matrizes-mr-mb',
+  '2.4': 'sec-projecao-jl',
+  '2.5': 'sec-upgma',
+  '3.1': 'lab-jl',
+  '3.2': 'sim-sweep',
+  '4.1': 'sec-resultados-artigo',
+  '4.2': 'quadro-llm',
+  '4.3': 'guia-pratico',
+  '4.4': 'sec-python',
+  '4.5': 'sec-licenca-ccby'
+};
+
+const PART_1_2_CAPS = new Set(['1.1', '1.2', '1.3', '2.1', '2.2', '2.3', '2.4', '2.5']);
+const CHECK_PARTS_3_4 = false;
+
+const ARTICLE_COVERAGE = {
+  'abstract-problema': ['1.1'],
+  'abstract-proposta': ['1.3'],
+  'abstract-arvores': ['1.3'],
+  'abstract-10-100x': ['1.3'],
+  'intro-p1-custo': ['1.1'],
+  'intro-p1-identidade': ['1.1', '1.2'],
+  'intro-p2-alternativas': ['1.2'],
+  'intro-p2-kmers': ['1.2'],
+  'intro-p3-proposta': ['1.3'],
+  'intro-p3-hdv-jl': ['1.3'],
+  'intro-p3-vies': ['1.3'],
+  'intro-p4': ['1.3', '4.1'],
+  'fig1': ['1.3'],
+  'res-sweep-entrada': ['2.1'],
+  'res-sweep-m-formatos': ['2.1', '2.3'],
+  'res-sweep-p2': ['2.3', '2.4'],
+  'eq-1': ['2.2'],
+  'eq-2-4-f-reversivel': ['2.2'],
+  'eq-3-enumeracao': ['2.2'],
+  'eq-3-v-caixas': ['2.2'],
+  'eq-5-janela': ['2.2'],
+  'eq5-exemplo': ['2.2'],
+  'eq-6-fatoracao-unica': ['2.3'],
+  'eq-6-media-geometrica': ['2.3'],
+  'eq-6-dominio-eps': ['2.3'],
+  'eq-7-mr': ['2.3'],
+  'eq-8': ['2.3'],
+  'eps-zero': ['2.3'],
+  'eps-posicoes': ['2.3'],
+  'proj-p1-base': ['2.4'],
+  'proj-p1-quase': ['2.4'],
+  'eq-9': ['2.4'],
+  'proj-svd': ['2.4'],
+  'proj-conserva': ['2.4'],
+  'proj-p3': ['2.4', '4.3'],
+  'estudo1-arvore-metodo': ['4.1'],
+  'estudo1-nucleotideos': ['4.2'],
+  'test-set-procedencia': ['4.1'],
+  'perf-test': ['4.1'],
+  'cmp-alinhamento': ['4.1'],
+  'cmp-arvores-melhores': ['4.1'],
+  'cmp-clustal-limite': ['4.1'],
+  'cmp-alignfree': ['4.1'],
+  'cmp-saidas': ['4.1'],
+  'hw-estudos': ['4.1'],
+  'alignfree-equivalentes': ['4.1'],
+  'tabela-1': ['4.1'],
+  'estudo2-ward': ['4.1'],
+  'estudo2-eficacia': ['4.1'],
+  'estudo2-pca-generos': ['4.1'],
+  'heatmap-m': ['4.1'],
+  'fig4bc': ['2.5'],
+  'svm': ['4.1'],
+  'pca-memoria': ['4.1'],
+  'res-vetor': ['4.2'],
+  'res-velocidade': ['4.2'],
+  'res-validacao': ['4.2'],
+  'disc-alinhamento-limitado': ['4.2'],
+  'disc-inedito': ['4.2'],
+  'disc-arvores-completas': ['4.2'],
+  'disc-superior': ['4.2'],
+  'disc-alternativa-eficiente': ['4.2'],
+  'alinhamento-preferido': ['4.2'],
+  'implementation': ['4.4'],
+  'def-eps': ['2.3'],
+  'def-w-binaria': ['2.3', '2.4'],
+  'def-mascara': ['2.2'],
+  'def-euclidiana': ['2.4', '2.5'],
+  'data-avail': ['4.5'],
+  'creditos': ['4.5'],
+  'licenca': ['4.5']
+};
+
+const ARTICLE_OMITTED = [
+  'estudo1-taxonomia',
+  'test-set-acessos',
+  'fig3-arvores',
+  'estudo2-taxonomia',
+  'fig4bc-organismos',
+  'creditos-demais',
+  'suplementar'
+];
+
+const NUMS = {
+  't-sweep-41': { cap: '4.1', value: '2 s' },
+  't-clustal-41': { cap: '4.1', value: '93 s' },
+  't1-sweep': { cap: '4.1', value: '6,4' },
+  't1-biovec': { cap: '4.1', value: '60,4' },
+  't1-protspam': { cap: '4.1', value: '60,6' },
+  't1-kmacs': { cap: '4.1', value: '564,3' },
+  't1-vec-sweep': { cap: '4.1', value: 'Y' },
+  't1-vec-biovec': { cap: '4.1', value: 'Y*' },
+  't1-vec-protspam': { cap: '4.1', value: 'N' },
+  't1-vec-kmacs': { cap: '4.1', value: 'N' },
+  'corr-098-cap24': { cap: '2.4', value: '0,98' },
+  'corr-098-cap41': { cap: '4.1', value: '0,98' },
+  'corr-p-cap24': { cap: '2.4', value: 'p < 0,01' },
+  'corr-p-cap41': { cap: '4.1', value: 'p < 0,01' },
+  'svm-acerto': { cap: '4.1', value: '100%' },
+  'svm-treino': { cap: '4.1', value: '700' },
+  'svm-teste': { cap: '4.1', value: '301' },
+  'svm-total': { cap: '4.1', value: '1.001' },
+  'perf-min': { cap: '4.1', value: '8 s' },
+  'perf-max': { cap: '4.1', value: '4,36 min' },
+  'perf-arvore': { cap: '4.1', value: '~10 s' },
+  'dim-u-cap22': { cap: '2.2', value: '160.000' },
+  'dim-u-cap24': { cap: '2.4', value: '160.000' },
+  'dim-u-cap31': { cap: '3.1', value: '160.000' },
+  'dim-v-cap24': { cap: '2.4', value: '600' },
+  'dim-v-cap31': { cap: '3.1', value: '600' },
+  'dim-v-cap41': { cap: '4.1', value: '600' },
+  'dim-v-cap43': { cap: '4.3', value: '600' },
+  'n-mito': { cap: '4.1', value: '8.426' },
+  'n-bact': { cap: '4.1', value: '10.324' },
+  'pca-sem': { cap: '4.1', value: '~190 GB' },
+  'pca-com': { cap: '4.1', value: '0,027 GB' },
+  'res-protspam-biovec': { cap: '4.2', value: '10×' },
+  'res-kmacs': { cap: '4.2', value: '100×' },
+  '10-100x': { cap: '1.3', value: '10 a 100×' },
+  'ex-mask': { cap: '2.2', value: '111000011' },
+  'ex-alpha': { cap: '2.2', value: '3' },
+  'ex-beta': { cap: '2.2', value: '2' },
+  'ex-gamma': { cap: '2.2', value: '4' },
+  'ex-k': { cap: '2.2', value: '9' }
+};
+
 const failures = [];
 const fail = (msg) => {
   failures.push(msg);
@@ -1164,8 +1312,238 @@ async function main() {
       ok('Narração do simulador (passos 0..12, Bloco X/6, passo 8 ortonormal e zero Estágio) aprovada');
     }
 
-    // Bloco 6: Erros de runtime e tráfego externo
-    section('Bloco 6 — Erros de runtime e isolamento offline');
+    // Bloco 6: Equações, Ordem causal, Vazamento, Cobertura e Números (2c)
+    section('Bloco 6 — Equações, Ordem causal, Vazamento, Cobertura e Números');
+    await coldLoad();
+    await cdp.eval(`(() => {
+      document.querySelector('[data-reading-mode="iniciante"]')?.click();
+      document.querySelectorAll('details[data-details-kind="errata"]').forEach((d) => { d.open = true; });
+    })()`);
+    await rafs();
+
+    const eqCausalLeak = await cdp.eval(`(() => {
+      // Equações #eq-1..#eq-9
+      const eqEls = [];
+      for (let i = 1; i <= 9; i++) {
+        const h = document.getElementById('eq-' + i);
+        const card = h?.nextElementSibling;
+        const hasKatex = !!(card && card.classList.contains('math-card') && card.querySelector('.katex'));
+        eqEls.push({ i, exists: !!h, hasKatex, el: h });
+      }
+      let eqOrderOk = eqEls.every((e) => e.exists && e.hasKatex);
+      for (let i = 1; i < eqEls.length && eqOrderOk; i++) {
+        if (!(eqEls[i - 1].el.compareDocumentPosition(eqEls[i].el) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+          eqOrderOk = false;
+        }
+      }
+
+      // Ordem causal (CUJ 2 + §TP-11)
+      const precedes = (selA, selB) => {
+        const a = document.querySelector(selA);
+        const b = document.querySelector(selB);
+        return !!(a && b && (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING));
+      };
+      const causalPairs = [
+        ['#niv-conjuntos', '#eq-1'],
+        ['#niv-base20', '#eq-3'],
+        ['#niv-primos-float64', '#eq-6'],
+        ['#eq-8', '#niv-column-major'],
+        ['#niv-column-major', '[data-def="W"]'],
+        ['#niv-vetores-rd', '#eq-9'],
+        ['#sec-upgma', '#lab-jl'],
+        ['#sec-visao-sweep', '#sec-entrada-multifasta'],
+        ['#sim-sweep', '#sec-resultados-artigo'],
+        ['#sec-resultados-artigo', '#sec-python'],
+        ['#sec-matrizes-mr-mb > .math-card', '#aprf-sintenia'],
+        ['#eq-8', '#aprf-sintenia']
+      ];
+      const causalFails = causalPairs.filter(([a, b]) => !precedes(a, b));
+
+      // Vazamento (§TP-11 + A.3)
+      const main = document.querySelector('main');
+      const isExcluded = (node) => !!(node.closest('.chapter-card > h3') || node.closest('[data-preview]'));
+      const checkBeforeTarget = (targetSel, needles) => {
+        const alvo = document.querySelector(targetSel);
+        if (!alvo) return ['alvo ausente: ' + targetSel];
+        const hits = [];
+        const candidates = main.querySelectorAll('p, li, td, th, figcaption, summary, caption, h4, h5, span[data-tex], div[data-tex-block]');
+        candidates.forEach((el) => {
+          if (isExcluded(el)) return;
+          if (alvo.contains(el)) return;
+          if (el.contains(alvo)) {
+            if (!el.hasAttribute('data-tex') && !el.hasAttribute('data-tex-block')) {
+              const range = document.createRange();
+              range.setStart(el, 0);
+              range.setEndBefore(alvo);
+              const prefixTxt = range.toString();
+              needles.text.forEach((n) => {
+                if (prefixTxt.includes(n)) hits.push(targetSel + ' intra-bloco textContent(' + n + ')');
+              });
+            }
+            return;
+          }
+          if (!(el.compareDocumentPosition(alvo) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
+          const tex = (el.getAttribute('data-tex') || '') + ' ' + (el.getAttribute('data-tex-block') || '');
+          needles.tex.forEach((n) => {
+            if (tex.includes(n)) hits.push(targetSel + ' tex(' + n + ') em ' + tex.slice(0, 40));
+          });
+          if (!el.closest('[data-tex], [data-tex-block]')) {
+            const txt = el.textContent || '';
+            needles.text.forEach((n) => {
+              if (txt.includes(n)) hits.push(targetSel + ' text(' + n + ')');
+            });
+          }
+        });
+        if (needles.subRegexes && needles.subRegexes.length) {
+          main.querySelectorAll('sub').forEach((sub) => {
+            if (isExcluded(sub) || alvo.contains(sub)) return;
+            if (!(sub.compareDocumentPosition(alvo) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
+            const parent = sub.parentElement;
+            if (!parent) return;
+            let html = parent.innerHTML;
+            const shared = parent.closest('p, li, td, th, figcaption, summary, h4, h5');
+            const scopeEl = (shared && shared.contains(alvo)) ? shared : (parent.contains(alvo) ? parent : null);
+            if (scopeEl) {
+              const idx = scopeEl.innerHTML.indexOf(alvo.outerHTML);
+              html = idx >= 0 ? scopeEl.innerHTML.slice(0, idx) : '';
+            }
+            needles.subRegexes.forEach((rx) => {
+              if (rx.test(html)) hits.push(targetSel + ' sub(' + rx.source + ')');
+            });
+          });
+        }
+        return hits;
+      };
+
+      const leakHits = [
+        ...checkBeforeTarget('#eq-8', {
+          tex: ["order='F'", 'order="F"'],
+          text: ["order='F'", 'order="F"'],
+          subRegexes: []
+        }),
+        ...checkBeforeTarget('[data-def="W"]', {
+          tex: ['\\\\mathrm{idx}', 'W_r', 'W['],
+          text: ['idx(X,Y)', 'W['],
+          subRegexes: []
+        }),
+        ...checkBeforeTarget('[data-def="Mb"]', {
+          tex: ['M_b', 'M_{b}'],
+          text: ['M_b'],
+          subRegexes: [/M(?:\\s*<\\/em>)?\\s*<sub>\\s*b\\s*<\\/sub>/i]
+        }),
+        ...checkBeforeTarget('[data-def="Mr"]', {
+          tex: ['M_r', 'M_{r}'],
+          text: ['M_r'],
+          subRegexes: [/M(?:\\s*<\\/em>)?\\s*<sub>\\s*r\\s*<\\/sub>/i]
+        }),
+        ...checkBeforeTarget('[data-def="eps-primo"]', {
+          tex: ['\\\\varepsilon_{\\\\text{primo}}'],
+          text: ['ε_primo'],
+          subRegexes: [/(?:ε|&epsilon;|&#949;)(?:\\s*<\\/em>)?\\s*<sub>\\s*primo\\s*<\\/sub>/i]
+        }),
+        ...checkBeforeTarget('[data-def="Rs"]', {
+          tex: ['R_s', 'R_{s}'],
+          text: ['R_s'],
+          subRegexes: [/R(?:\\s*<\\/em>)?\\s*<sub>\\s*s\\s*<\\/sub>/i]
+        })
+      ];
+
+      return {
+        eqMissingOrInvalid: eqEls.filter((e) => !e.exists || !e.hasKatex).map((e) => e.i),
+        eqOrderOk,
+        causalFails,
+        leakHits: [...new Set(leakHits)]
+      };
+    })()`);
+
+    if (eqCausalLeak.eqMissingOrInvalid.length || !eqCausalLeak.eqOrderOk) {
+      fail(`Equações inválidas ou fora de ordem: ${JSON.stringify(eqCausalLeak)}`);
+    } else {
+      ok('Equações #eq-1..#eq-9 presentes com KaTeX e em ordem crescente');
+    }
+    if (eqCausalLeak.causalFails.length) {
+      fail(`Ordem causal falhou em: ${JSON.stringify(eqCausalLeak.causalFails)}`);
+    } else {
+      ok('Ordem causal verificada via compareDocumentPosition');
+    }
+    if (eqCausalLeak.leakHits.length) {
+      fail(`Vazamento de símbolos antes da definição: ${JSON.stringify(eqCausalLeak.leakHits)}`);
+    } else {
+      ok('Zero vazamento de símbolos antes dos marcos <dfn data-def> / #eq-8');
+    }
+
+    // Cobertura (data-claim) e Números (data-num)
+    const covResult = await cdp.eval(`((cfg) => {
+      const claimErrors = [];
+      const foundByChapter = {};
+      Object.values(cfg.CHAPTER_ID_BY_NUM).forEach((cid) => { foundByChapter[cid] = new Set(); });
+      document.querySelectorAll('[data-claim]').forEach((el) => {
+        const val = (el.getAttribute('data-claim') || '').trim();
+        if (!val || /\\s/.test(val)) claimErrors.push('data-claim múltiplo/vazio: ' + val);
+        const chap = el.closest('.chapter-card');
+        if (!chap) {
+          claimErrors.push('data-claim fora de chapter-card: ' + val);
+          return;
+        }
+        if (!foundByChapter[chap.id]) foundByChapter[chap.id] = new Set();
+        foundByChapter[chap.id].add(val);
+      });
+
+      const activeCaps = new Set(cfg.CHECK_PARTS_3_4 ? Object.keys(cfg.CHAPTER_ID_BY_NUM) : cfg.PART_1_2_CAPS);
+      Object.entries(cfg.ARTICLE_COVERAGE).forEach(([tok, declCaps]) => {
+        const expectedInActive = declCaps.filter((c) => activeCaps.has(c)).map((c) => cfg.CHAPTER_ID_BY_NUM[c]);
+        expectedInActive.forEach((cid) => {
+          if (!foundByChapter[cid] || !foundByChapter[cid].has(tok)) {
+            claimErrors.push('token ausente: ' + tok + ' em #' + cid);
+          }
+        });
+        activeCaps.forEach((c) => {
+          const cid = cfg.CHAPTER_ID_BY_NUM[c];
+          if (!declCaps.includes(c) && foundByChapter[cid] && foundByChapter[cid].has(tok)) {
+            claimErrors.push('token inesperado: ' + tok + ' em #' + cid);
+          }
+        });
+      });
+
+      const norm = (s) => (s || '').replace(/\\u00a0/g, ' ').trim();
+      const numErrors = [];
+      Object.entries(cfg.NUMS).forEach(([key, spec]) => {
+        if (!activeCaps.has(spec.cap)) return;
+        const cid = cfg.CHAPTER_ID_BY_NUM[spec.cap];
+        const els = Array.from(document.querySelectorAll('[data-num="' + key + '"]'));
+        if (els.length !== 1) {
+          numErrors.push(key + ': esperava 1 elemento, encontrou ' + els.length);
+          return;
+        }
+        const el = els[0];
+        if (el.closest('.katex')) numErrors.push(key + ': dentro de .katex');
+        const chap = el.closest('.chapter-card');
+        if (!chap || chap.id !== cid) numErrors.push(key + ': capítulo errado (' + (chap && chap.id) + ' != ' + cid + ')');
+        if (norm(el.textContent) !== spec.value) numErrors.push(key + ': valor "' + norm(el.textContent) + '" != "' + spec.value + '"');
+      });
+
+      return { claimErrors, numErrors };
+    })(${JSON.stringify({
+      CHAPTER_ID_BY_NUM,
+      PART_1_2_CAPS: [...PART_1_2_CAPS],
+      CHECK_PARTS_3_4,
+      ARTICLE_COVERAGE,
+      NUMS
+    })})`);
+
+    if (covResult.claimErrors.length) {
+      fail(`Cobertura data-claim falhou (${covResult.claimErrors.length}): ${covResult.claimErrors.slice(0, 12).join(' | ')}`);
+    } else {
+      ok(`Cobertura data-claim (${CHECK_PARTS_3_4 ? 'completa' : 'Partes I–II'}) aprovada`);
+    }
+    if (covResult.numErrors.length) {
+      fail(`Números [data-num] falharam (${covResult.numErrors.length}): ${covResult.numErrors.slice(0, 12).join(' | ')}`);
+    } else {
+      ok(`Números [data-num] (${CHECK_PARTS_3_4 ? 'completos' : 'Partes I–II'}) aprovados`);
+    }
+
+    // Bloco 7: Erros de runtime e tráfego externo
+    section('Bloco 7 — Erros de runtime e isolamento offline');
     if (runtimeErrors.length) {
       for (const err of runtimeErrors) fail(err);
     } else {
