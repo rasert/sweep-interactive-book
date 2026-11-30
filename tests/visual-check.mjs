@@ -4,7 +4,7 @@
  * nos viewports do Inventário, zero tráfego externo, SVGs e todas as interações.
  */
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -1612,8 +1612,22 @@ async function main() {
       ok(`sweep:init em 390×844 dentro do orçamento: ${initDur.toFixed(1)} ms <= 1500 ms`);
     }
 
-    // Bloco 8: Erros de runtime e tráfego externo
-    section('Bloco 8 — Erros de runtime e isolamento offline');
+    // Bloco 8 — README sincronizado (subonda 2e)
+    section('Bloco 8 — Sincronização do README.md');
+    const readmeText = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+    const hasCanonRef = readmeText.includes('CANON') && readmeText.includes('npm run test:visual');
+    const hasForbiddenWords = /\b(est[áa]gios?|alertas?)\b/i.test(readmeText);
+    const hasFixedCounts = /\b(4\s+Partes|15\s+cap[íi]tulos|19\s+cap[íi]tulos|5\s+est[áa]gios)\b/i.test(readmeText);
+    if (!hasCanonRef || hasForbiddenWords || hasFixedCounts) {
+      fail(
+        `README.md fora do contrato (hasCanonRef=${hasCanonRef}, hasForbiddenWords=${hasForbiddenWords}, hasFixedCounts=${hasFixedCounts})`
+      );
+    } else {
+      ok('README.md sincronizado (referencia CANON e npm run test:visual; zero Estágio/Alerta/contagens fixas)');
+    }
+
+    // Bloco 9: Erros de runtime e tráfego externo
+    section('Bloco 9 — Erros de runtime e isolamento offline');
     if (runtimeErrors.length) {
       for (const err of runtimeErrors) fail(err);
     } else {
