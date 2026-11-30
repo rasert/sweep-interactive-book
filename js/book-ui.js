@@ -750,23 +750,18 @@
           stroke: '#ffffff', 'stroke-width': 1.5
         }));
 
-        g.addEventListener('click', (function (coord) {
-          return function () {
-            state.selectedCoord = coord;
-            renderDecodedBanner(coord);
-            renderMatrixSvg(engine.getStepState(state.caseId, state.step));
-          };
-        })(c));
-        g.addEventListener('keydown', (function (coord) {
-          return function (ev) {
-            if (ev.key === 'Enter' || ev.key === ' ') {
-              ev.preventDefault();
-              state.selectedCoord = coord;
-              renderDecodedBanner(coord);
-              renderMatrixSvg(engine.getStepState(state.caseId, state.step));
-            }
-          };
-        })(c));
+        function selectCoord(coord) {
+          state.selectedCoord = coord;
+          renderDecodedBanner(coord);
+          renderMatrixSvg(engine.getStepState(state.caseId, state.step));
+        }
+        g.addEventListener('click', function () { selectCoord(c); });
+        g.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            ev.preventDefault();
+            selectCoord(c);
+          }
+        });
 
         matrixSvg.appendChild(g);
       }

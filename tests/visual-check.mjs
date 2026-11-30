@@ -80,9 +80,6 @@ const CHAPTER_ID_BY_NUM = {
   '4.5': 'sec-licenca-ccby'
 };
 
-const PART_1_2_CAPS = new Set(['1.1', '1.2', '1.3', '2.1', '2.2', '2.3', '2.4', '2.5']);
-const CHECK_PARTS_3_4 = true;
-
 const ARTICLE_COVERAGE = {
   'abstract-problema': ['1.1'],
   'abstract-proposta': ['1.3'],
@@ -976,7 +973,7 @@ async function main() {
     await cdp.eval(`document.querySelector('#sec-projecao-jl')?.scrollIntoView({ block: 'start', behavior: 'instant' })`);
     await rafs();
     const scrolledSticky = await cdp.eval(`document.querySelector('.reading-mode-box')?.getBoundingClientRect().top ?? 999`);
-    if (!(scrolledSticky <= 10)) {
+    if (!(scrolledSticky >= 0 && scrolledSticky <= 10)) {
       fail(`390×844 barra .reading-mode-box não permaneceu fixa no topo durante rolagem (top=${scrolledSticky})`);
     }
     for (const targetSel of ['#sec-projecao-jl', '#eq-9', '#ext-mascara']) {
@@ -999,7 +996,12 @@ async function main() {
           scrollMarginTop: getComputedStyle(t).scrollMarginTop
         };
       })()`);
-      if (hashCheck.missing || hashCheck.targetTop < hashCheck.barraBottom - 1 || hashCheck.barraTop > 10) {
+      if (
+        hashCheck.missing ||
+        hashCheck.targetTop < hashCheck.barraBottom - 1 ||
+        hashCheck.barraTop < 0 ||
+        hashCheck.barraTop > 10
+      ) {
         fail(`Alcance estreito para ${targetSel} falhou: ${JSON.stringify(hashCheck)}`);
       } else {
         ok(`390×844 alvo ${targetSel}: target.top (${Math.round(hashCheck.targetTop)}) >= barra.bottom (${Math.round(hashCheck.barraBottom)})`);
@@ -1264,13 +1266,23 @@ async function main() {
       const viaInitial = await cdp.eval(`(() => {
         const t = document.getElementById('${anchorId}');
         const det = t.closest('details');
-        const activeCount = document.querySelectorAll('.chapter-nav a.active').length;
-        return { detOpen: det ? det.open : true, panelHidden: t.hasAttribute('hidden'), rectH: t.getBoundingClientRect().height, activeCount };
+        const actives = document.querySelectorAll('.chapter-nav a.active');
+        const activeHref = actives[0]?.getAttribute('href') || null;
+        const targetChapId = t.closest('.chapter-card')?.id || null;
+        return {
+          detOpen: det ? det.open : true,
+          panelHidden: t.hasAttribute('hidden'),
+          rectH: t.getBoundingClientRect().height,
+          activeCount: actives.length,
+          activeHref,
+          targetChapId
+        };
       })()`);
       if (
         !viaClick.exists || !viaClick.detOpen || viaClick.panelHidden || !(viaClick.rectH > 0) ||
         !viaHashChange.detOpen || viaHashChange.panelHidden || !(viaHashChange.rectH > 0) ||
-        !viaInitial.detOpen || viaInitial.panelHidden || !(viaInitial.rectH > 0) || viaInitial.activeCount < 1
+        !viaInitial.detOpen || viaInitial.panelHidden || !(viaInitial.rectH > 0) ||
+        viaInitial.activeCount !== 1 || viaInitial.activeHref !== '#' + viaInitial.targetChapId
       ) {
         fail(`Âncora #${anchorId} falhou: ${JSON.stringify({ viaClick, viaHashChange, viaInitial })}`);
       } else {
@@ -1490,18 +1502,22 @@ async function main() {
         foundByChapter[chap.id].add(val);
       });
 
-      const activeCaps = new Set(cfg.CHECK_PARTS_3_4 ? Object.keys(cfg.CHAPTER_ID_BY_NUM) : cfg.PART_1_2_CAPS);
       Object.entries(cfg.ARTICLE_COVERAGE).forEach(([tok, declCaps]) => {
-        const expectedInActive = declCaps.filter((c) => activeCaps.has(c)).map((c) => cfg.CHAPTER_ID_BY_NUM[c]);
-        expectedInActive.forEach((cid) => {
+        declCaps.map((c) => cfg.CHAPTER_ID_BY_NUM[c]).forEach((cid) => {
           if (!foundByChapter[cid] || !foundByChapter[cid].has(tok)) {
             claimErrors.push('token ausente: ' + tok + ' em #' + cid);
           }
         });
-        activeCaps.forEach((c) => {
-          const cid = cfg.CHAPTER_ID_BY_NUM[c];
+        Object.entries(cfg.CHAPTER_ID_BY_NUM).forEach(([c, cid]) => {
           if (!declCaps.includes(c) && foundByChapter[cid] && foundByChapter[cid].has(tok)) {
             claimErrors.push('token inesperado: ' + tok + ' em #' + cid);
+          }
+        });
+      });
+      Object.entries(foundByChapter).forEach(([cid, toks]) => {
+        toks.forEach((tok) => {
+          if (!Object.prototype.hasOwnProperty.call(cfg.ARTICLE_COVERAGE, tok)) {
+            claimErrors.push('token desconhecido fora de ARTICLE_COVERAGE: ' + tok + ' em #' + cid);
           }
         });
       });
@@ -1509,7 +1525,6 @@ async function main() {
       const norm = (s) => (s || '').replace(/\\u00a0/g, ' ').trim();
       const numErrors = [];
       Object.entries(cfg.NUMS).forEach(([key, spec]) => {
-        if (!activeCaps.has(spec.cap)) return;
         const cid = cfg.CHAPTER_ID_BY_NUM[spec.cap];
         const els = Array.from(document.querySelectorAll('[data-num="' + key + '"]'));
         if (els.length !== 1) {
@@ -1561,8 +1576,6 @@ async function main() {
       };
     })(${JSON.stringify({
       CHAPTER_ID_BY_NUM,
-      PART_1_2_CAPS: [...PART_1_2_CAPS],
-      CHECK_PARTS_3_4,
       ARTICLE_COVERAGE,
       NUMS
     })})`);
@@ -1570,12 +1583,12 @@ async function main() {
     if (covResult.claimErrors.length) {
       fail(`Cobertura data-claim falhou (${covResult.claimErrors.length}): ${covResult.claimErrors.slice(0, 12).join(' | ')}`);
     } else {
-      ok(`Cobertura data-claim (${CHECK_PARTS_3_4 ? 'completa' : 'Partes I–II'}) aprovada`);
+      ok('Cobertura data-claim (completa) aprovada');
     }
     if (covResult.numErrors.length) {
       fail(`Números [data-num] falharam (${covResult.numErrors.length}): ${covResult.numErrors.slice(0, 12).join(' | ')}`);
     } else {
-      ok(`Números [data-num] (${CHECK_PARTS_3_4 ? 'completos' : 'Partes I–II'}) aprovados`);
+      ok('Números [data-num] (completos) aprovados');
     }
     if (!arrayEq([...covResult.omitidos].sort(), [...ARTICLE_OMITTED].sort())) {
       fail(`Lista data-omitido em #sec-licenca-ccby diverge de ARTICLE_OMITTED: ${JSON.stringify(covResult.omitidos)}`);

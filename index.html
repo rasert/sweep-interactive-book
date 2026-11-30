@@ -990,7 +990,7 @@
         <h3>Simulador SWeeP Passo a Passo</h3>
         <p>
           <span class="provenance-pill" data-provenance="guia">Guia UFPR</span>
-          Abaixo você acompanha cada passo computacional das <a href="#eq-1">Equações 1</a> a <a href="#eq-9">9</a> e do agrupamento UPGMA em quatro proteomas curados de dois peptídeos cada: <strong>Seq A</strong> (referência: <code>MLAKVGR</code> e <code>FPTWYCD</code>), <strong>Seq B</strong> (mutação <code>A→E</code> na posição central ignorada <code>bit 0</code> da primeira janela, preservando <code>11011</code> apenas no sítio mutado das janelas que ignoram essa posição, enquanto desloca janelas vizinhas), <strong>Seq C</strong> (mesmos peptídeos em ordem invertida, testando invariância à sintenia quando <code>ε<sub>primo</sub> = 0</code>) e <strong>Seq D</strong> (grupo externo divergente). Ao clicar em células do mapa esparso <em>M<sub>b</sub></em>, o painel decodifica o par via <code>f⁻¹</code> (<a href="#eq-4">Eq. 4</a>); abaixo do simulador, duas abas permanecem isoladas para explorar máscaras/saturação (<a href="#ext-mascara">#ext-mascara</a>) e quebra de sintenia com <code>ε<sub>primo</sub> &gt; 0</code> (<a href="#ext-mr-epsilon">#ext-mr-epsilon</a>).
+          Abaixo você acompanha cada passo computacional das <a href="#eq-1">Equações 1</a> a <a href="#eq-9">9</a> e do agrupamento UPGMA em quatro proteomas curados de dois peptídeos cada: <strong>Seq A</strong> (referência: <code>MLAKVGR</code> e <code>FPTWYCD</code>), <strong>Seq B</strong> (mutação pontual <code>A→E</code> na posição central ignorada <code>bit 0</code> da primeira janela <code>MLAKV</code>/<code>MLEKV</code>, preservando <code>4/6</code> palavras espaçadas <code>11011</code> enquanto atinge posições <code>bit 1</code> das janelas deslizantes seguintes), <strong>Seq C</strong> (mesmos peptídeos em ordem invertida, testando invariância à sintenia quando <code>ε<sub>primo</sub> = 0</code>) e <strong>Seq D</strong> (grupo externo divergente). Ao clicar em células do mapa esparso <em>M<sub>b</sub></em>, o painel decodifica o par via <code>f⁻¹</code> (<a href="#eq-4">Eq. 4</a>); abaixo do simulador, duas abas permanecem isoladas para explorar máscaras/saturação (<a href="#ext-mascara">#ext-mascara</a>) e quebra de sintenia com <code>ε<sub>primo</sub> &gt; 0</code> (<a href="#ext-mr-epsilon">#ext-mr-epsilon</a>).
         </p>
         <div class="lab-panel" data-widget="sweep-sim">
           <div class="sim-toolbar">
@@ -1193,7 +1193,7 @@
           <span data-claim="cmp-arvores-melhores">Segundo a avaliação dos autores, a árvore gerada pelo SWeeP exibiu melhor organização taxonômica do que a do alinhamento — por exemplo, evitando uma divisão do ramo <em>Artiodactyla</em> que ocorreu na árvore do Clustal Omega.</span>
           <span data-claim="cmp-clustal-limite">Além da diferença de tempo, o próprio artigo ressalta que não é computacionalmente viável realizar alinhamento múltiplo de todos os 8.426 proteomas mitocondriais no Clustal Omega e que o SWeeP dispensa ordenar previamente as proteínas — propriedade explicada no <a href="#sec-alignment-free">Cap. 1.2</a> e aprofundada em <a href="#aprf-sintenia">sintenia</a>.</span>
         </p>
-        <p class="provenance-note">
+        <p>
           <span class="provenance-pill" data-provenance="guia">Guia UFPR</span>
           <strong>Transparência sobre hardware de medição:</strong> o artigo <strong>não declara</strong> qual computador foi usado especificamente no <em>Performance test</em> (8 s a 4,36 min) nem nos tempos comparativos de 93 s vs. 2 s (no caso do Clustal Omega, a legenda da Fig. 3 indica explicitamente a versão online com parâmetros padrão).
         </p>
@@ -1382,7 +1382,7 @@
               <tr>
                 <th scope="row"><em>Overflow</em> / perda de reversibilidade em <em>M<sub>r</sub></em> com <code>ε<sub>primo</sub> &gt; 0</code></th>
                 <td>Produto de primos excede o teto exato de <code>2⁵³</code> da mantissa <code>Float64</code> ou contradição entre <code>ε = 0</code> e <code>0 &lt; ε ≤ 1</code>.</td>
-                <td>Veja a forma logarítmica e a faixa numérica em <a href="#errata-epsilon">Errata Eq. 6–8</a> e confira os blocos <a href="#py-block-3">Bloco 3</a> / <a href="#py-block-4">Bloco 4</a>.</td>
+                <td>Veja a forma logarítmica e a faixa numérica em <a href="#sec-matrizes-mr-mb">Cap. 2.3</a>, <a href="#errata-epsilon">Errata Eq. 6–8</a> e <a href="#ext-mr-epsilon">#ext-mr-epsilon</a>; em produção, o <a href="#py-block-3">Bloco 3</a> adota <em>M<sub>b</sub></em> binária (<code>ε<sub>primo</sub> = 0</code>) para evitar <em>overflow</em>.</td>
               </tr>
               <tr>
                 <th scope="row">DNA saturado ou projeções incompatíveis entre coletas</th>
@@ -1403,7 +1403,7 @@
         </p>
         <p>
           <span class="provenance-pill" data-provenance="guia">Guia UFPR</span>
-          Para facilitar o onboarding moderno em Python no laboratório sem licença proprietária, os cinco blocos modulares abaixo (<code>data-python-module="sweep-ref"</code>) espelham rigorosamente os mesmos contratos matemáticos verificados pela suíte automática de paridade contra MATLAB/SciPy/NumPy: mantêm exatamente a matriz <em>R<sub>s</sub></em> construída por SVD econômica (<a href="#aprf-gram-schmidt">Cap. 3.1</a>) e a estabilidade numérica de <em>M<sub>r</sub></em> (<a href="#sec-matrizes-mr-mb">Cap. 2.3</a>). Atenção ao exemplo final (<code>#py-usage</code>): para análises reais use <code>v = 600</code>; o valor <code>v = 8</code> mostrado no exemplo espelha o caso didático reduzido do simulador.
+          Para facilitar o onboarding moderno em Python no laboratório sem licença proprietária, os cinco blocos modulares abaixo (<code>data-python-module="sweep-ref"</code>) espelham rigorosamente os contratos matemáticos verificados pela suíte automática de paridade (<code>NumPy</code>/<code>SciPy</code> contra <code>js/sweep-engine.js</code>): implementam a leitura de <code>multiFASTA</code>, a codificação vigesimal, a construção esparsa binária <em>M<sub>b</sub></em> (<code>ε<sub>primo</sub> = 0</code>, <a href="#sec-matrizes-mr-mb">Cap. 2.3</a>) e a matriz aleatória <em>R<sub>s</sub></em> via SVD econômica (<a href="#aprf-gram-schmidt">Cap. 3.1</a>). Atenção ao exemplo final (<code>#py-usage</code>): para análises reais use <code>v = 600</code>; o valor <code>v = 8</code> mostrado no exemplo espelha o caso didático reduzido do simulador.
         </p>
         <!-- Bloco 1 -->
         <div class="code-card">
