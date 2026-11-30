@@ -4,12 +4,13 @@
  * nos viewports do Inventário, zero tráfego externo, SVGs e todas as interações.
  */
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const SHOTS_DIR = '/tmp/sweep-book-shots';
-const PAGE_URL = new URL('../index.html', import.meta.url).href;
+const PAGE_PATH = new URL('../index.html', import.meta.url);
+const PAGE_URL = PAGE_PATH.href;
 const ALLOWED_SCHEMES = ['file:', 'data:', 'blob:', 'about:'];
 
 // Viewports auditados (§TP-2): celular (390×844), tablet (768×1024) e 4 desktops (1024×768 a 1920×1080).
@@ -80,7 +81,7 @@ const CHAPTER_ID_BY_NUM = {
 };
 
 const PART_1_2_CAPS = new Set(['1.1', '1.2', '1.3', '2.1', '2.2', '2.3', '2.4', '2.5']);
-const CHECK_PARTS_3_4 = false;
+const CHECK_PARTS_3_4 = true;
 
 const ARTICLE_COVERAGE = {
   'abstract-problema': ['1.1'],
@@ -1522,7 +1523,42 @@ async function main() {
         if (norm(el.textContent) !== spec.value) numErrors.push(key + ': valor "' + norm(el.textContent) + '" != "' + spec.value + '"');
       });
 
-      return { claimErrors, numErrors };
+      const omitidos = Array.from(document.querySelectorAll('#sec-licenca-ccby [data-omitido]')).map((el) => el.getAttribute('data-omitido'));
+      const licEl = document.getElementById('sec-licenca-ccby');
+      const licTxt = licEl ? licEl.textContent : '';
+      const coauthors = [
+        'Camilla Reginatto De Pierri',
+        'Ricardo Voyceik',
+        'Letícia Graziela Costa Santos de Mattos',
+        'Mariane Gonçalves Kulik',
+        'Josué Oliveira Camargo',
+        'Aryel Marlus Repula de Oliveira',
+        'Bruno Thiago de Lima Nichio',
+        'Jeroniza Nunes Marchaukoski',
+        'Antonio Camilo da Silva Filho',
+        'Dieval Guizelini',
+        'J. Miguel Ortega',
+        'Fabio O. Pedrosa',
+        'Roberto Tadeu Raittz'
+      ];
+      const missingAuthors = coauthors.filter((a) => !licTxt.includes(a));
+      const hasCcByUrl = licTxt.includes('https://creativecommons.org/licenses/by/4.0/');
+      const hasNonEndorse = licTxt.includes('não é endossada pelos autores');
+      const hasDoi = licTxt.includes('10.1038/s41598-019-55627-4');
+      const estagioInBody = /est[áa]gio/i.test(document.body.textContent || '');
+      const estagioInAria = document.querySelectorAll('[aria-label*="Estágio" i]').length;
+
+      return {
+        claimErrors,
+        numErrors,
+        omitidos,
+        missingAuthors,
+        hasCcByUrl,
+        hasNonEndorse,
+        hasDoi,
+        estagioInBody,
+        estagioInAria
+      };
     })(${JSON.stringify({
       CHAPTER_ID_BY_NUM,
       PART_1_2_CAPS: [...PART_1_2_CAPS],
@@ -1541,9 +1577,43 @@ async function main() {
     } else {
       ok(`Números [data-num] (${CHECK_PARTS_3_4 ? 'completos' : 'Partes I–II'}) aprovados`);
     }
+    if (!arrayEq([...covResult.omitidos].sort(), [...ARTICLE_OMITTED].sort())) {
+      fail(`Lista data-omitido em #sec-licenca-ccby diverge de ARTICLE_OMITTED: ${JSON.stringify(covResult.omitidos)}`);
+    } else {
+      ok('Lista data-omitido confere com ARTICLE_OMITTED');
+    }
+    if (covResult.missingAuthors.length || !covResult.hasCcByUrl || !covResult.hasNonEndorse || !covResult.hasDoi) {
+      fail(`Atribuição CC BY 4.0 incompleta: ${JSON.stringify({ missingAuthors: covResult.missingAuthors, hasCcByUrl: covResult.hasCcByUrl, hasNonEndorse: covResult.hasNonEndorse, hasDoi: covResult.hasDoi })}`);
+    } else {
+      ok('Atribuição CC BY 4.0 completa (13 coautores nominais, DOI, URL CC BY 4.0 e não endosso)');
+    }
+    if (covResult.estagioInBody || covResult.estagioInAria > 0) {
+      fail(`Ocorrência residual de "Estágio" encontrada (body=${covResult.estagioInBody}, aria=${covResult.estagioInAria})`);
+    } else {
+      ok('Zero ocorrência de "Estágio" em document.body.textContent e [aria-label]');
+    }
 
-    // Bloco 7: Erros de runtime e tráfego externo
-    section('Bloco 7 — Erros de runtime e isolamento offline');
+    // Orçamento: peso de index.html (<= 300 KiB) e tempo sweep:init em 390×844 (<= 1500 ms)
+    section('Bloco 7 — Orçamento (tamanho de index.html e duração de sweep:init em 390×844)');
+    const htmlBytes = statSync(PAGE_PATH).size;
+    const htmlKiB = htmlBytes / 1024;
+    await setViewport(390, 844);
+    await coldLoad();
+    const initDur = await cdp.eval(`performance.getEntriesByName('sweep:init')[0]?.duration ?? -1`);
+    console.log(`  ℹ Medição orçamento: index.html = ${htmlKiB.toFixed(1)} KiB (${htmlBytes} bytes); sweep:init (390×844) = ${initDur.toFixed(1)} ms`);
+    if (htmlKiB > 300) {
+      fail(`index.html excedeu 300 KiB (${htmlKiB.toFixed(1)} KiB)`);
+    } else {
+      ok(`index.html dentro do orçamento: ${htmlKiB.toFixed(1)} KiB <= 300 KiB`);
+    }
+    if (!(initDur >= 0 && initDur <= 1500)) {
+      fail(`performance.measure('sweep:init') fora do teto <= 1500 ms (${initDur} ms)`);
+    } else {
+      ok(`sweep:init em 390×844 dentro do orçamento: ${initDur.toFixed(1)} ms <= 1500 ms`);
+    }
+
+    // Bloco 8: Erros de runtime e tráfego externo
+    section('Bloco 8 — Erros de runtime e isolamento offline');
     if (runtimeErrors.length) {
       for (const err of runtimeErrors) fail(err);
     } else {

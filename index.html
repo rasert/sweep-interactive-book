@@ -809,15 +809,100 @@
         <header class="stage-banner stage-3">
           <span class="act-kicker">Parte III · Demonstração Prática</span>
           <h2 id="parte-3-title">Laboratórios Interativos: Do Lema JL ao Dendrograma</h2>
-          <p>Experimente ao vivo a concentração angular em alta dimensão e percorra passo a passo o algoritmo SWeeP.</p>
+          <p>
+            Depois de formalizar todas as equações do método na Parte II, colocamos agora os dois motores numéricos para rodar no navegador: primeiro testando a geometria aleatória em alta dimensão e, em seguida, executando passo a passo o algoritmo SWeeP em quatro proteomas curados.
+          </p>
         </header>
 
       <section id="lab-jl" class="chapter-card" tabindex="-1">
         <span class="chapter-badge blue">3.1 · Laboratório JL</span>
         <h3>Laboratório JL: Ortogonalidade e Distâncias</h3>
+
+        <p>
+          <span class="provenance-pill" data-provenance="guia">Guia UFPR</span>
+          Na Parte II, o SWeeP reduziu o espaço esparso de dimensão <span data-num="dim-u-cap31">160.000</span> para <span data-num="dim-v-cap31">600</span> usando a matriz aleatória ortonormal <em>R<sub>s</sub></em> (<a href="#eq-9">Eq. 9</a>). Neste laboratório interativo, construímos uma base análoga <code>Q</code> (de dimensão <code>u × v</code>) via processo de Gram–Schmidt sobre colunas gaussianas amostradas em <span data-tex="\mathbb{R}^u">R^u</span>, com <code>N</code> vetores aleatórios independentes, para tornar visíveis dois efeitos geométricos que explicam por que a projeção funciona: a concentração angular próxima de 90° em espaços de alta dimensão e o estreitamento da banda de distâncias quando <code>v</code> cresce.
+        </p>
+
         <details id="aprf-gram-schmidt" data-details-kind="aprofundamento" open>
           <summary>Aprofundamento: Gram–Schmidt e SVD econômica</summary>
+          <p>
+            <span class="provenance-pill" data-provenance="guia">Guia UFPR</span>
+            Por que o Lab JL usa <strong>Gram–Schmidt</strong> para gerar <code>Q</code> enquanto o SWeeP usa <strong>SVD econômica</strong> para gerar <em>R<sub>s</sub></em>? Ambos partem de uma matriz aleatória <em>B</em> de entradas <span data-tex="\mathcal{N}(0, 1)">N(0, 1)</span> com dimensões <code>u × v</code> e produzem uma matriz ortonormal de mesmo formato (<span data-tex="Q^\top Q = I_v">Q^T Q = I_v</span> e <span data-tex="R_s^\top R_s = I_v">R_s^T R_s = I_v</span>).
+          </p>
+          <ul>
+            <li><strong>Processo de Gram–Schmidt (em <code>Q</code>):</strong> percorre as colunas de <em>B</em> sequencialmente, subtraindo de cada nova coluna suas projeções sobre as colunas já normalizadas e dividindo o resíduo pela própria norma. Em aritmética exata garante <span data-tex="Q^\top Q = I_v">Q^T Q = I_v</span> diretamente, mantendo o módulo interativo leve em JavaScript puro para <code>u ≤ 500</code> e <code>v ≤ 48</code>.</li>
+            <li><strong>SVD econômica (em <em>R<sub>s</sub></em>):</strong> decompõe <span data-tex="B = U \Sigma V^\top">B = U Sigma V^T</span> retornando apenas as <code>v</code> primeiras colunas ortonormais de <em>U</em> (forma <code>u × v</code>), evitando construir matrizes quadradas <code>u × u</code> de 160.000 × 160.000 entradas e oferecendo maior estabilidade numérica em larga escala.</li>
+            <li><strong>Distinção fundamental:</strong> aplicar SVD sobre a matriz aleatória <em>B</em> apenas ortonormaliza direções aleatórias independentes dos dados — <strong>não é uma PCA dos proteomas</strong>. A orientação de <em>R<sub>s</sub></em> não depende de nenhum proteoma analisado e serve igualmente para qualquer sequência futura.</li>
+          </ul>
         </details>
+
+        <h4>A ponte <code>v_sim = 8</code> no Simulador vs. a produção do artigo (<code>v = 600</code>)</h4>
+        <p>
+          <span class="provenance-pill" data-provenance="guia">Guia UFPR</span>
+          No <a href="#sim-sweep">Simulador SWeeP (Cap. 3.2)</a>, projetamos os vetores de 160.000D para <strong><code>v<sub>sim</sub> = 8</code></strong> coordenadas em vez de <code>v = 600</code> por uma <strong>escolha estritamente didática</strong>: com 8 coordenadas, cada barra de <em>W<sub>s</sub></em> pode ser inspecionada visualmente em conjunto na tela. Contudo, o Lema de Johnson–Lindenstrauss <strong>não</strong> garante preservação de distâncias em <code>v = 8</code> — a distorção relativa típica escala com <span data-tex="\sqrt{2/v} \approx 0{,}5">raiz(2/v) ≈ 0,5</span> (ordem de 50%). Portanto, este livro <strong>nunca</strong> afirma que <code>v<sub>sim</sub> = 8</code> "funciona pelo Lema JL".
+        </p>
+        <p>
+          <span class="provenance-pill" data-provenance="guia">Guia UFPR</span>
+          O simulador utiliza a <strong>submatriz <code>14 × 8</code></strong> de <em>R<sub>s</sub></em> (as exatas 14 linhas correspondentes às coordenadas ativas <code>fortranIndex</code> dos quatro proteomas curados, recortadas de <code>R<sub>s</sub> = U</code> obtido por SVD econômica sobre <span data-tex="B_{160.000 \times 8} \sim \mathcal{N}(0, 1)">B_(160.000 x 8) ~ N(0, 1)</span> com semente fixa <code>42</code>) para demonstrar o mecanismo algébrico da <a href="#eq-9">Eq. 9</a>: multiplicar um vetor binário <em>W</em> muito esparso por <em>R<sub>s</sub></em> equivale a somar apenas as linhas ativas de <em>R<sub>s</sub></em>. Como mostra a tabela abaixo, para esta semente <code>42</code> e este conjunto de 4 casos, a ordem das fusões UPGMA em <em>W<sub>s</sub></em> coincide com a de <em>W</em>, embora a escala numérica das distâncias encolha:
+        </p>
+
+        <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="ponte-vsim-caption">
+          <table class="data-table">
+            <caption id="ponte-vsim-caption">Comparação exata entre distâncias no espaço original W (160.000D) e na projeção didática W<sub>s</sub> (v<sub>sim</sub> = 8, semente 42)</caption>
+            <thead>
+              <tr>
+                <th scope="col">Par de proteomas</th>
+                <th scope="col">Diferença simétrica |S<sub>i</sub> △ S<sub>j</sub>|</th>
+                <th scope="col">d<sub>W</sub> (em 160.000D)</th>
+                <th scope="col">d<sub>W<sub>s</sub></sub> (v<sub>sim</sub> = 8)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">d(Seq A, Seq B)</th>
+                <td>4</td>
+                <td>2</td>
+                <td>0,015718</td>
+              </tr>
+              <tr>
+                <th scope="row">d(Seq A, Seq C)</th>
+                <td>0</td>
+                <td>0</td>
+                <td>0</td>
+              </tr>
+              <tr>
+                <th scope="row">d(Seq A, Seq D)</th>
+                <td>12</td>
+                <td>2√3 ≈ 3,4641</td>
+                <td>0,038249</td>
+              </tr>
+              <tr>
+                <th scope="row">d(Seq B, Seq C)</th>
+                <td>4</td>
+                <td>2</td>
+                <td>0,015718</td>
+              </tr>
+              <tr>
+                <th scope="row">d(Seq B, Seq D)</th>
+                <td>12</td>
+                <td>2√3 ≈ 3,4641</td>
+                <td>0,035492</td>
+              </tr>
+              <tr>
+                <th scope="row">d(Seq C, Seq D)</th>
+                <td>12</td>
+                <td>2√3 ≈ 3,4641</td>
+                <td>0,038249</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          <span class="provenance-pill" data-provenance="guia">Guia UFPR</span>
+          <strong>Fator de reescala e limite honesto de escala:</strong> Por que <code>d(A, B)</code> cai de <code>2</code> em <em>W</em> para <code>0,015718</code> em <em>W<sub>s</sub></em>? Porque uma projeção ortonormal de <span data-tex="\mathbb{R}^{160.000}">R^160.000</span> para <span data-tex="\mathbb{R}^8">R^8</span> encolhe o comprimento esperado dos vetores na razão típica <span data-tex="\sqrt{v/u} = \sqrt{8/160.000} \approx 0{,}00707">raiz(8/160.000) ≈ 0,00707</span>; inversamente, o fator compensatório do Lab JL vale <span data-tex="\sqrt{160.000/8} \approx 141{,}4">raiz(160.000/8) ≈ 141,4</span>. Seguindo a convenção de ligação média adotada pelo motor (<code>computeUpgma</code>, na qual a altura de cada fusão iguala diretamente a distância média entre os grupos unidos, sem dividir por 2), as fusões ocorrem em <code>A+C</code> (altura <code>0</code> em <em>W</em> e <code>0</code> em <em>W<sub>s</sub></em>), <code>+B</code> (<code>2</code> em <em>W</em> vs. <code>0,015718</code> em <em>W<sub>s</sub></em>, razão <code>0,0079</code>) e <code>+D</code> (<code>3,4641</code> em <em>W</em> vs. média <code>0,037330</code> em <em>W<sub>s</sub></em>, razão <code>0,0108</code>). A topologia coincide neste exemplo, mas as razões de altura não são idênticas: para enxergar a distorção caindo na prática, aumente <code>v</code> até <code>48</code> no painel abaixo; em uso científico real de proteomas, adote a dimensão produtiva <code>v = 600</code> (<a href="#sec-resultados-artigo">Cap. 4.1</a>).
+        </p>
+
         <div class="lab-panel" data-widget="jl-lab">
           <p style="font-size: 0.92rem; color: var(--ink-muted);">
             Arraste os controles abaixo para ver dois fenômenos que não aparecem em 2D/3D: (1) ao aumentar <strong>u</strong>, os ângulos entre vetores aleatórios concentram-se em <strong>90°</strong>; (2) ao aumentar <strong>v</strong>, as razões de distância concentram-se dentro da faixa verde <code>[1 − ε<sub>JL</sub>, 1 + ε<sub>JL</sub>]</code>. <em>(Para bandas estreitas como ε<sub>JL</sub> ≤ 0,15 alcançarem cobertura quase total, são necessárias dimensões maiores, v &gt; 48.)</em>
@@ -903,6 +988,10 @@
       <section id="sim-sweep" class="chapter-card" tabindex="-1">
         <span class="chapter-badge plum">3.2 · Simulador SWeeP</span>
         <h3>Simulador SWeeP Passo a Passo</h3>
+        <p>
+          <span class="provenance-pill" data-provenance="guia">Guia UFPR</span>
+          Abaixo você acompanha cada passo computacional das <a href="#eq-1">Equações 1</a> a <a href="#eq-9">9</a> e do agrupamento UPGMA em quatro proteomas curados de dois peptídeos cada: <strong>Seq A</strong> (referência: <code>MLAKVGR</code> e <code>FPTWYCD</code>), <strong>Seq B</strong> (mutação <code>A→E</code> na posição central ignorada <code>bit 0</code> da primeira janela, preservando <code>11011</code> apenas no sítio mutado das janelas que ignoram essa posição, enquanto desloca janelas vizinhas), <strong>Seq C</strong> (mesmos peptídeos em ordem invertida, testando invariância à sintenia quando <code>ε<sub>primo</sub> = 0</code>) e <strong>Seq D</strong> (grupo externo divergente). Ao clicar em células do mapa esparso <em>M<sub>b</sub></em>, o painel decodifica o par via <code>f⁻¹</code> (<a href="#eq-4">Eq. 4</a>); abaixo do simulador, duas abas permanecem isoladas para explorar máscaras/saturação (<a href="#ext-mascara">#ext-mascara</a>) e quebra de sintenia com <code>ε<sub>primo</sub> &gt; 0</code> (<a href="#ext-mr-epsilon">#ext-mr-epsilon</a>).
+        </p>
         <div class="lab-panel" data-widget="sweep-sim">
           <div class="sim-toolbar">
             <div class="case-pills" role="group" aria-label="Selecionar caso curado">
@@ -1076,19 +1165,137 @@
         <header class="stage-banner stage-4">
           <span class="act-kicker">Parte IV · Resultados, Discussão e Prática</span>
           <h2 id="parte-4-title">Evidências Publicadas, Uso Prático e Código em Python</h2>
-          <p>Síntese dos resultados do artigo, comparação com pLMs/LLMs, guia operacional em laboratório, código verificável e licença CC BY 4.0.</p>
+          <p>
+            Concluída a teoria e a inspeção em bancada controlada, examinamos os resultados publicados pelos autores nos estudos mitocondrial e bacteriano, confrontamos os limites do SWeeP frente a modelos contextuais modernos, organizamos o guia operacional do laboratório e fechamos com o código em Python e a governança CC BY 4.0.
+          </p>
         </header>
 
       <section id="sec-resultados-artigo" class="chapter-card" tabindex="-1">
         <span class="chapter-badge">4.1 · Resultados do Artigo</span>
         <h3>Síntese dos Resultados Publicados</h3>
-        <p>Esqueleto 4.1 preparado para a subonda 2d.</p>
+
+        <p>
+          <span class="provenance-pill" data-provenance="artigo">Artigo · CC BY 4.0</span>
+          <span data-claim="intro-p4">Para validar o método em escala biológica real, os autores aplicaram o SWeeP a dois conjuntos públicos completos: <span data-num="n-mito">8.426</span> proteomas mitocondriais completos e <span data-num="n-bact">10.324</span> proteomas bacterianos derivados de genomas completos, analisando tanto reconstrução filogenética quanto mineração de dados.</span>
+          <span data-claim="test-set-procedencia">Os proteomas mitocondriais foram extraídos da base RefSeq (sem publicação individual de cada número de acesso), enquanto as sequências codificantes (CDS) dos genomas bacterianos completos vigentes à época da escrita foram obtidas do NCBI.</span>
+          Em todos os experimentos e estudos de caso, o vetor denso de alta dimensão <em>W</em> veio da matriz binária <em>M<sub>b</sub></em> com máscara <code>11011</code> e a projeção padrão adotou <span data-num="dim-v-cap41">600</span> coordenadas — escolha motivada por viabilidade computacional e validação empírica de que a projeção em 600 dimensões apresenta correlação de <span data-num="corr-098-cap41">0,98</span> (<span data-num="corr-p-cap41">p &lt; 0,01</span>; o artigo não nomeia o coeficiente estatístico empregado) em relação aos vetores não reduzidos <em>W</em>.
+        </p>
+
+        <h4>Escala, desempenho temporal e comparação com alinhamento (Estudo 1)</h4>
+        <p>
+          <span class="provenance-pill" data-provenance="artigo">Artigo · CC BY 4.0</span>
+          <span data-claim="estudo1-arvore-metodo">No Estudo 1 (proteomas mitocondriais), as árvores globais dos 8.426 organismos foram construídas pelos métodos de <em>Neighbor-Joining</em> (NJ) e UPGMA sobre distâncias euclidianas dos vetores de 600 coordenadas.</span>
+          <span data-claim="perf-test">No teste de desempenho (<em>Performance test</em>), variando o tamanho da projeção de 100 a 3.000 coordenadas (em incrementos de 200) mais o vetor completo sem redução (160 K), o tempo total medido desde a leitura do arquivo <code>multiFASTA</code> cresceu linearmente com a dimensão da projeção, variando de <span data-num="perf-min">8 s</span> a <span data-num="perf-max">4,36 min</span>, enquanto o tempo estimado de construção da árvore filogenética mitocondrial a partir das projeções foi de <span data-num="perf-arvore">~10 s</span>.</span>
+        </p>
+        <p>
+          <span class="provenance-pill" data-provenance="artigo">Artigo · CC BY 4.0</span>
+          <span data-claim="cmp-alinhamento">Para comparar diretamente com o alinhamento múltiplo clássico sem exigir alinhamento completo de todo o acervo, os autores testaram um conjunto de 41 proteomas mitocondriais de mamíferos no Clustal Omega (executado com parâmetros padrão na versão online, exigindo que todas as proteínas fossem concatenadas em ordem idêntica) frente ao SWeeP: o Clustal Omega levou <span data-num="t-clustal-41">93 s</span>, enquanto o SWeeP levou <span data-num="t-sweep-41">2 s</span>.</span>
+          <span data-claim="cmp-arvores-melhores">Segundo a avaliação dos autores, a árvore gerada pelo SWeeP exibiu melhor organização taxonômica do que a do alinhamento — por exemplo, evitando uma divisão do ramo <em>Artiodactyla</em> que ocorreu na árvore do Clustal Omega.</span>
+          <span data-claim="cmp-clustal-limite">Além da diferença de tempo, o próprio artigo ressalta que não é computacionalmente viável realizar alinhamento múltiplo de todos os 8.426 proteomas mitocondriais no Clustal Omega e que o SWeeP dispensa ordenar previamente as proteínas — propriedade explicada no <a href="#sec-alignment-free">Cap. 1.2</a> e aprofundada em <a href="#aprf-sintenia">sintenia</a>.</span>
+        </p>
+        <p class="provenance-note">
+          <span class="provenance-pill" data-provenance="guia">Guia UFPR</span>
+          <strong>Transparência sobre hardware de medição:</strong> o artigo <strong>não declara</strong> qual computador foi usado especificamente no <em>Performance test</em> (8 s a 4,36 min) nem nos tempos comparativos de 93 s vs. 2 s (no caso do Clustal Omega, a legenda da Fig. 3 indica explicitamente a versão online com parâmetros padrão).
+        </p>
+
+        <h4>Comparação entre ferramentas <em>alignment-free</em> (Tabela 1 do artigo)</h4>
+        <p>
+          <span class="provenance-pill" data-provenance="artigo">Artigo · CC BY 4.0</span>
+          <span data-claim="cmp-alignfree">Para confrontar o SWeeP com outras ferramentas <em>alignment-free</em> nos proteomas mitocondriais (parâmetros padrão em máquina comum: Intel Core i5, 16 GB de RAM, Biolinux 8.0), os autores aplicaram quatro critérios de inclusão: <em>(a)</em> estar publicamente disponível; <em>(b)</em> não servir exclusivamente para filogenia; <em>(c)</em> aceitar sequências em formato de aminoácidos; e <em>(d)</em> ter sido publicada nos últimos 5 anos. Foram selecionadas <strong>Prot-SpaM</strong>, <strong>BioVec</strong> e <strong>Kmacs</strong>.</span>
+          <span data-claim="alignfree-equivalentes">Os autores observam que apenas o SWeeP parte nativamente de representação vetorial e redução de dimensionalidade, sendo as árvores obtidas pelas quatro ferramentas consideradas "equivalentes" em qualidade geral (uma comparação detalhada dessas árvores foge ao escopo do artigo).</span>
+          <span data-claim="cmp-saidas">Nenhuma das ferramentas concorrentes entregava diretamente vetores prontos como saída padrão: a Prot-SpaM gera matriz de distâncias em arquivo <code>.DMat</code>; a Kmacs produz matriz de distâncias que exige conversão para o formato Phylip; e a BioVec entrega matriz de distâncias, modelo de rede neural e banco de dados (razão da marcação <code>Y*</code> na Tabela 1, pois os autores precisaram escrever scripts em Python para extrair vetores da BioVec).</span>
+        </p>
+
+        <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="tabela-1-caption" data-claim="tabela-1">
+          <table class="data-table">
+            <caption id="tabela-1-caption">Tabela 1 do artigo (De Pierri et al., 2020): comparação entre métodos <em>alignment-free</em> nos proteomas mitocondriais (Intel Core i5, 16 GB RAM, Biolinux 8.0)</caption>
+            <thead>
+              <tr>
+                <th scope="col">Ferramenta</th>
+                <th scope="col">Representação vetorial (Y/N)</th>
+                <th scope="col">Tempo de matriz de distâncias (min)</th>
+                <th scope="col">Saída nativa declarada</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">SWeeP</th>
+                <td><span data-num="t1-vec-sweep">Y</span></td>
+                <td><span data-num="t1-sweep">6,4</span></td>
+                <td>Vector (vetor)</td>
+              </tr>
+              <tr>
+                <th scope="row">Prot-SpaM</th>
+                <td><span data-num="t1-vec-protspam">N</span></td>
+                <td><span data-num="t1-protspam">60,6</span></td>
+                <td>Distance Matrix (<code>.DMat</code>)</td>
+              </tr>
+              <tr>
+                <th scope="row">Kmacs</th>
+                <td><span data-num="t1-vec-kmacs">N</span></td>
+                <td><span data-num="t1-kmacs">564,3</span></td>
+                <td>Distance Matrix (requer conversão para Phylip)</td>
+              </tr>
+              <tr>
+                <th scope="row">BioVec</th>
+                <td><span data-num="t1-vec-biovec">Y*</span></td>
+                <td><span data-num="t1-biovec">60,4</span></td>
+                <td>Distance Matrix, rede neural e banco de dados (<em>*vetor extraído via scripts próprios</em>)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h4>Proteomas bacterianos, visualização matricial e aprendizado de máquina (Estudo 2)</h4>
+        <p>
+          <span class="provenance-pill" data-provenance="artigo">Artigo · CC BY 4.0</span>
+          <span data-claim="hw-estudos">As etapas principais de parametrização e execução dos Estudos 1 e 2 (descritas em <em>Definition of parameters</em> e <em>Implementation</em>) foram executadas em um servidor Intel Xeon de 40 núcleos com 256 GB de RAM rodando Ubuntu 16.04.1 LTS.</span>
+          <span data-claim="estudo2-ward">No Estudo 2 (10.324 proteomas bacterianos projetados em 600 coordenadas), a árvore filogenética global foi construída pelo método hierárquico de <strong>Ward</strong>.</span>
+          <span data-claim="estudo2-eficacia">O método mostrou-se computacionalmente eficaz ao lidar com grande número de proteomas extensos exclusivamente a partir dos dados completos de sequências codificantes, produzindo uma topologia consistente com a literatura bacteriológica citada pelos autores.</span>
+        </p>
+        <p>
+          <span class="provenance-pill" data-provenance="artigo">Artigo · CC BY 4.0</span>
+          <span data-claim="heatmap-m">Em escala local, os autores geraram mapas de calor (<em>heatmaps</em>) das matrizes binárias <em>M<sub>b</sub></em> (400 × 400) para cepas modelo de <em>Corynebacterium</em>, <em>Klebsiella</em> e <em>Escherichia</em> (Fig. 4a do artigo), permitindo inspecionar visualmente regiões compartilhadas intra-gênero e divergências entre gêneros distintos em alinhamento com a matriz de distâncias e dendrograma (<a href="#sec-upgma">Cap. 2.5</a>).</span>
+          <span data-claim="svm">Em seguida, selecionaram <span data-num="svm-total">1.001</span> organismos bacterianos rotulados entre esses três gêneros para treinar uma Máquina de Vetores de Suporte (SVM) no software Weka com <span data-num="svm-treino">700</span> instâncias de treino e testar nas <span data-num="svm-teste">301</span> restantes: <span data-num="svm-acerto">100%</span> das instâncias de teste foram corretamente classificadas entre <em>Corynebacterium</em>, <em>Klebsiella</em> e <em>Escherichia</em>.</span>
+          <span data-claim="estudo2-pca-generos">Adicionalmente, a projeção nas duas primeiras componentes principais (PCA) ajustada sobre o conjunto de treino separou visualmente os três gêneros modelo tanto no treino quanto no teste (Fig. 5 do artigo).</span>
+          <span data-claim="pca-memoria">Em comparação direta de viabilidade computacional, executar essa PCA diretamente sobre a representação SWeeP completa sem redução (160 mil dimensões da máscara <code>11011</code>) exigiria pelo menos 2 × 10<sup>11</sup> bytes — cerca de <span data-num="pca-sem">~190 GB</span> de memória —, ao passo que a projeção SWeeP de 600 coordenadas consumiu apenas <span data-num="pca-com">0,027 GB</span>.</span>
+        </p>
       </section>
 
       <section id="quadro-llm" class="chapter-card" tabindex="-1">
         <span class="chapter-badge coral">4.2 · Discussão e Fronteira</span>
         <h3>Discussão, Limites e Comparação com pLMs / LLMs</h3>
-        <p>Esqueleto 4.2 preparado para a subonda 2d.</p>
+
+        <p>
+          <span class="provenance-pill" data-provenance="artigo">Artigo · CC BY 4.0</span>
+          <em>Síntese do fechamento do Estudo 1 e da seção Discussion (o artigo original não possui seção Conclusion separada):</em>
+          <span data-claim="res-vetor">a representação vetorial de sequências biológicas transforma símbolos em estruturas numéricas contínuas compatíveis com algoritmos clássicos de aprendizado de máquina e mineração de dados;</span>
+          <span data-claim="res-velocidade">na construção da matriz de distâncias em grande escala, o SWeeP foi <span data-num="res-protspam-biovec">10×</span> mais rápido que Prot-SpaM e BioVec e <span data-num="res-kmacs">100×</span> mais rápido que Kmacs;</span>
+          <span data-claim="res-validacao">e a consistência taxonômica das árvores foi validada manualmente contra a literatura disponível (com ressalva quanto à aplicabilidade geral: embora ambos os estudos de caso usem proteínas, <span data-claim="estudo1-nucleotideos">sequências de nucleotídeos também podem ser usadas de forma análoga no SWeeP</span>).</span>
+        </p>
+        <p>
+          <span class="provenance-pill" data-provenance="artigo">Artigo · CC BY 4.0</span>
+          Na <em>Discussion</em> (p. 8), os autores destacam que, <span data-claim="disc-alinhamento-limitado">embora técnicas de alinhamento sejam adequadas para comparar proteínas individuais, sua aplicação em grandes volumes de dados é computacionalmente limitada.</span>
+          <span data-claim="disc-inedito">Até onde os autores tiveram conhecimento, aquele trabalho produziu pela primeira vez árvores filogenéticas automáticas a partir de proteomas mitocondriais e bacterianos completos dessa escala,</span>
+          <span data-claim="disc-arvores-completas">entregando árvores mitocondriais altamente completas (incluindo superárvores) de forma rápida e compacta.</span>
+          Por isso, <span data-claim="disc-superior">defendem que abordagens vetoriais podem superar métodos baseados em alinhamento em grandes conjuntos de dados</span> e <span data-claim="disc-alternativa-eficiente">propõem o SWeeP como uma alternativa eficiente para comparação massiva e mineração estatística</span> — <span data-claim="alinhamento-preferido">ainda que o alinhamento de sequências permaneça o método preferido para a maior parte das comparações biológicas pontuais</span>.
+        </p>
+
+        <h4>Fronteiras matemáticas e arquiteturais: quando não usar o SWeeP</h4>
+        <p>
+          <span class="provenance-pill" data-provenance="guia">Guia UFPR</span>
+          Do ponto de vista didático e algorítmico no laboratório, há três limites que precisam estar claros antes de aplicar o método a um problema novo:
+        </p>
+        <ul>
+          <li><strong>Saturação de <em>M<sub>b</sub></em> em DNA/RNA ou proteomas gigantes:</strong> com apenas 4 símbolos (DNA/RNA), a máscara <code>11011</code> oferece somente <code>u = 4⁴ = 256</code> coordenadas possíveis. Sob aproximação uniforme, a fração esperada de células ligadas cresce como <span data-tex="1 - e^{-n/u}">1 - e^(-n/u)</span>: genomas de milhares ou milhões de bases saturam quase 100% da matriz binária em <code>bit 1</code>, apagando diferenças (explore na calculadora <a href="#ext-mascara">#ext-mascara</a> ou aumente <em>k</em> e <em>u</em>).</li>
+          <li><strong>Viés pelo comprimento total do proteoma:</strong> em sua versão binária simples (<em>M<sub>b</sub></em>), dois proteomas muito diferentes em número de aminoácidos totais acumulam desnível de células ativas: como <span data-tex="\|W_A - W_B\|_2^2 \ge \lvert |S_A| - |S_B| \rvert">||W_A - W_B||_2^2 >= ||S_A| - |S_B||</span>, organismos com proteomas incompletos ou tamanhos muito díspares afastam-se apenas pelo volume de janelas.</li>
+          <li><strong>Limite numérico de <em>M<sub>r</sub></em> reversível:</strong> caso opte por ponderar posições com <span data-tex="\varepsilon_{\text{primo}} &gt; 0">eps_primo &gt; 0</span>, lembre a barreira de precisão de 53 bits em <code>Float64</code> (<span data-tex="2^{53}">2^53</span>) detalhada no <a href="#sec-matrizes-mr-mb">Cap. 2.3</a>, que restringe a reconstrução exata por primos a poucas ocorrências simultâneas na mesma célula sem recorrer a aritmética inteira arbitrária ou soma logarítmica estabilizada.</li>
+        </ul>
+        <p>
+          <span class="provenance-pill" data-provenance="guia">Guia UFPR</span>
+          <strong>SWeeP versus Modelos de Linguagem de Proteínas e Texto (pLMs / LLMs):</strong> um erro comum de quem chega do aprendizado profundo atual é perguntar se o SWeeP "compete" com modelos como <code>ESM-2</code>, <code>Qwen</code> ou <code>GPT</code>. Eles resolvem problemas distintos: o SWeeP é um resumidor geométrico determinístico em CPU de proteomas inteiros por assinatura local de 5-mers espaçados; pLMs e LLMs aprendem dependências contextuais de longo alcance por autoatenção quadrática em GPU ao nível de resíduo ou token. O quadro a seguir contrasta os cinco eixos práticos.
+        </p>
+
         <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="llm-table-caption">
           <table class="data-table">
             <caption id="llm-table-caption">Comparação arquitetural de 5 eixos entre SWeeP e Embeddings Contextuais de LLMs/pLMs</caption>
@@ -1133,13 +1340,71 @@
       <section id="guia-pratico" class="chapter-card" tabindex="-1">
         <span class="chapter-badge amber">4.3 · Uso no Laboratório</span>
         <h3>Guia Prático e Diagnóstico em Laboratório</h3>
-        <p>Esqueleto 4.3 preparado para a subonda 2d.</p>
+
+        <h4>Protocolo operacional em UFPR</h4>
+        <p>
+          <span class="provenance-pill" data-provenance="artigo">Artigo · CC BY 4.0</span>
+          <span data-claim="proj-p3">Uma vez definida a dimensão alvo — com padrão produtivo <span data-num="dim-v-cap43">600</span> para proteomas —, a matriz aleatória ortonormal <em>R<sub>s</sub></em> (SRB) <strong>deve ser salva e reutilizada integralmente</strong> sempre que novas sequências precisarem ser incorporadas à mesma análise ou base vetorial, pois projeções obtidas com bases aleatórias diferentes não pertencem ao mesmo sistema de coordenadas.</span>
+        </p>
+        <p>
+          <span class="provenance-pill" data-provenance="guia">Guia UFPR</span>
+          Em fluxo de laboratório com novos proteomas, siga esta sequência prática:
+        </p>
+        <ol>
+          <li><strong>Padronize a entrada <code>multiFASTA</code>:</strong> limpe cabeçalhos e trate resíduos ambíguos/não canônicos (<code>X, B, Z, *, U, O</code>) cortando a janela deslizante (<a href="#sec-entrada-multifasta">Cap. 2.1</a>), sem preencher lacunas com substituições arbitrárias.</li>
+          <li><strong>Escolha máscara e <em>u</em> adequados antes de rodar:</strong> para proteínas, <code>11011</code> (<code>u = 160.000</code>) equilibra especificidade e memória; para genomas de nucleotídeos ou máscaras maiores, verifique ocupação e RAM de <em>B</em> na calculadora interativa <a href="#ext-mascara">Calculadora de Máscara &amp; Saturação</a> antes de alocar a matriz <em>R<sub>s</sub></em>.</li>
+          <li><strong>Adote <em>M<sub>b</sub></em> (<code>ε<sub>primo</sub> = 0</code>) como ponto de partida:</strong> preserva invariância à ordem dos genes (<a href="#aprf-sintenia">Cap. 2.3</a>) e escala com alta estabilidade; só ative <code>ε<sub>primo</sub> &gt; 0</code> (<a href="#ext-mr-epsilon">#ext-mr-epsilon</a>) em testes controlados quando desejar sensibilidade à posição global na concatenação.</li>
+          <li><strong>Conecte o vetor <em>W<sub>s</sub></em> ao consumidor adequado:</strong> distâncias euclidianas par-a-par para <strong>UPGMA</strong>, <strong>NJ</strong> ou <strong>Ward</strong>; coordenadas diretas em <strong>PCA</strong> para inspeção exploratória; e vetores normalizados/rotulados para classificação supervisionada via <strong>SVM</strong> ou florestas aleatórias.</li>
+        </ol>
+
+        <h4>Diagnóstico rápido de armadilhas comuns</h4>
+        <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="diag-table-caption">
+          <table class="data-table">
+            <caption id="diag-table-caption">Sintomas típicos de falha no uso do SWeeP, causa raiz e ação de correção com acesso direto às notas técnicas</caption>
+            <thead>
+              <tr>
+                <th scope="col">Sintoma observado</th>
+                <th scope="col">Causa provável</th>
+                <th scope="col">Como corrigir / verificar</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Distâncias próximas de zero ou janelas fantasmas cruzando genes</th>
+                <td>Cabeçalhos concatenados diretamente sem reset de janela ou resíduos <code>X/U/*</code> deixados no texto contínuo.</td>
+                <td>Descarte qualquer 5-mer que cruze delimitador ou símbolo fora dos 20 canônicos; confira a implementação em <a href="#sec-entrada-multifasta">Cap. 2.1</a> e <a href="#py-block-1">Bloco 1</a>.</td>
+              </tr>
+              <tr>
+                <th scope="row">Índices <code>(X, Y)</code> não batem com <code>MLAKV → (213, 392)</code> nem com o simulador</th>
+                <td>Tabela <code>V_MAP</code> montada em ordem alfabética <code>A–Z</code> em vez da ordem publicada, fórmula errada na <a href="#errata-eq3">Eq. 3</a> ou leitura linha-primeiro (<code>row-major</code>).</td>
+                <td>Use <code>ARNDCQEGHILKMFPSTWYV</code>, <code>(V(c)−1)</code> fora de <code>V</code> (<a href="#errata-eq3">Errata E1</a>) e indexação coluna-primeiro (<a href="#niv-column-major">Nivelamento coluna-primeiro</a>).</td>
+              </tr>
+              <tr>
+                <th scope="row"><em>Overflow</em> / perda de reversibilidade em <em>M<sub>r</sub></em> com <code>ε<sub>primo</sub> &gt; 0</code></th>
+                <td>Produto de primos excede o teto exato de <code>2⁵³</code> da mantissa <code>Float64</code> ou contradição entre <code>ε = 0</code> e <code>0 &lt; ε ≤ 1</code>.</td>
+                <td>Veja a forma logarítmica e a faixa numérica em <a href="#errata-epsilon">Errata Eq. 6–8</a> e confira os blocos <a href="#py-block-3">Bloco 3</a> / <a href="#py-block-4">Bloco 4</a>.</td>
+              </tr>
+              <tr>
+                <th scope="row">DNA saturado ou projeções incompatíveis entre coletas</th>
+                <td>Máscara curta em alfabeto de 4 letras saturando <code>M<sub>b</sub></code>, ou nova execução gerando outra base <em>R<sub>s</sub></em> aleatória diferente.</td>
+                <td>Simule ocupação em <a href="#ext-mascara">Calculadora de Máscara</a> e reutilize sempre o mesmo <code>R_s.npy</code> (<a href="#errata-svd">Errata SVD / R<sub>s</sub></a> e <a href="#py-block-4">Bloco 4</a>).</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section id="sec-python" class="chapter-card" tabindex="-1">
         <span class="chapter-badge amber">4.4 · Implementação</span>
         <h3>Pipeline Modular em Python 3</h3>
-        <p>Esqueleto 4.4 preparado para a subonda 2d.</p>
+        <p>
+          <span class="provenance-pill" data-provenance="artigo">Artigo · CC BY 4.0</span>
+          <span data-claim="implementation">Na publicação original, as rotinas do SWeeP foram implementadas em <strong>MATLAB</strong> (executadas em Ubuntu 16.04.1 LTS e Biolinux 8.0 e disponibilizadas abertamente via SourceForge), com suporte do software <strong>Weka</strong> para os experimentos de SVM e do <strong>Dendroscope 3</strong> para visualização e manipulação das árvores filogenéticas.</span>
+        </p>
+        <p>
+          <span class="provenance-pill" data-provenance="guia">Guia UFPR</span>
+          Para facilitar o onboarding moderno em Python no laboratório sem licença proprietária, os cinco blocos modulares abaixo (<code>data-python-module="sweep-ref"</code>) espelham rigorosamente os mesmos contratos matemáticos verificados pela suíte automática de paridade contra MATLAB/SciPy/NumPy: mantêm exatamente a matriz <em>R<sub>s</sub></em> construída por SVD econômica (<a href="#aprf-gram-schmidt">Cap. 3.1</a>) e a estabilidade numérica de <em>M<sub>r</sub></em> (<a href="#sec-matrizes-mr-mb">Cap. 2.3</a>). Atenção ao exemplo final (<code>#py-usage</code>): para análises reais use <code>v = 600</code>; o valor <code>v = 8</code> mostrado no exemplo espelha o caso didático reduzido do simulador.
+        </p>
         <!-- Bloco 1 -->
         <div class="code-card">
           <div class="code-card-head">
@@ -1331,14 +1596,91 @@ dist_matrix, z_upgma = cluster_upgma(w_s)</pre>
       <section id="sec-licenca-ccby" class="chapter-card" tabindex="-1">
         <span class="chapter-badge">4.5 · Governança CC BY 4.0</span>
         <h3>Atribuição CC BY 4.0, Licença e Modificações</h3>
-        <p>Esqueleto 4.5 preparado para a subonda 2d.</p>
+
+        <h4>Créditos originais, fonte de dados e licença</h4>
+        <p>
+          <span class="provenance-pill" data-provenance="artigo">Artigo · CC BY 4.0</span>
+          <span data-claim="creditos">Este livro interativo é uma obra derivada e didática baseada no artigo original: <em>"SWeeP: representing large biological sequences datasets in compact vectors"</em>, de autoria de <strong>Camilla Reginatto De Pierri, Ricardo Voyceik, Letícia Graziela Costa Santos de Mattos, Mariane Gonçalves Kulik, Josué Oliveira Camargo, Aryel Marlus Repula de Oliveira, Bruno Thiago de Lima Nichio, Jeroniza Nunes Marchaukoski, Antonio Camilo da Silva Filho, Dieval Guizelini, J. Miguel Ortega, Fabio O. Pedrosa e Roberto Tadeu Raittz</strong>, publicado em <em>Scientific Reports</em>, volume 10, artigo 91 (2020), DOI <code>10.1038/s41598-019-55627-4</code>.</span>
+          <span data-claim="data-avail">Os materiais originais de dados, bases aleatórias ortonormais (SRBs), scripts MATLAB e árvores completas suplementares foram disponibilizados pelos autores em <code>https://sourceforge.net/projects/spacedwordsprojection/</code>.</span>
+        </p>
+        <p>
+          <span class="provenance-pill" data-provenance="artigo">Artigo · CC BY 4.0</span>
+          <span data-claim="licenca">O artigo original está licenciado sob a licença pública <strong>Creative Commons Atribuição 4.0 Internacional (CC BY 4.0)</strong>, cujo texto legal integral encontra-se em <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener"><code>https://creativecommons.org/licenses/by/4.0/</code></a>. Conforme exigido pela seção 3(a) da CC BY 4.0, declaramos expressamente que todas as adaptações, traduções, nivelamentos e ferramentas interativas presentes neste material são de responsabilidade deste guia didático: <strong>Esta obra derivada não é endossada pelos autores nem pela Scientific Reports/Springer Nature.</strong></span>
+        </p>
+
+        <h4>Sumário detalhado de modificações</h4>
+        <p>
+          <span class="provenance-pill" data-provenance="guia">Guia UFPR</span>
+          Em atendimento à cláusula de transparência de modificações da CC BY 4.0, listamos integralmente tudo o que foi corrigido, adaptado, omitido ou acrescentado em relação ao manuscrito publicado:
+        </p>
+
+        <ol>
+          <li>
+            <strong>Erratas matemáticas e notacionais corrigidas (E1–E7):</strong>
+            <ul>
+              <li><strong>E1 (<a href="#errata-eq3">Eq. 3, p. 3</a>):</strong> corrigido <code>V(S_q - 1)</code> para <code>(V(S_q) - 1)</code> (no livro, grafado como <code>(V(c_j) - 1)</code> com limite <code>r</code> em <code>#eq-3</code>), alinhado ao exemplo numérico <code>f(ML)</code> do próprio PDF.</li>
+              <li><strong>E2 (<a href="#errata-epsilon">Eq. 6 vs. Eq. 8 e Definition of parameters</a>):</strong> tratado <code>ε = 0</code> como limite/convenção do caso binário frente ao domínio aberto <code>0 &lt; ε ≤ 1</code> declarado na Eq. 6.</li>
+              <li><strong>E3 (<a href="#errata-epsilon">Eq. 6–8, pp. 2–3</a>):</strong> unificados os subscritos divergentes <code>G(Z_j) = G(X', Y')</code>, <code>Z_J</code> e <code>Z_i</code> em notação consistente (<code>Z_i</code> nas Eq. 7–8 e <code>G(X,Y)</code> sobre <code>J(X,Y)</code> na Eq. 6).</li>
+              <li><strong>E4 (<a href="#errata-svd">Projection, p. 4</a>):</strong> corrigido <em>"Single Value Decomposition"</em> para <em>Singular Value Decomposition</em>.</li>
+              <li><strong>E5 (<a href="#errata-svd">Projection, p. 4</a>):</strong> corrigido <em>"random vector B of lengths u × v"</em> para matriz aleatória <code>B_{u × v}</code>.</li>
+              <li><strong>E6 (<a href="#errata-svd">Projection, p. 4</a>):</strong> uniformizado <em>"we obtained R"</em> para a notação <code>R_s</code> usada na Eq. 9.</li>
+              <li><strong>E7 (<a href="#errata-svd">Projection ¶1, p. 4</a>):</strong> completada a definição de base ortonormal acrescentando a exigência de <strong>norma unitária</strong> além da ortogonalidade mútua.</li>
+            </ul>
+          </li>
+          <li><strong>Correções ortográficas pontuais em nomes e rótulos:</strong> corrigido <code>"Lindestrauss"</code> para <code>"Lindenstrauss"</code> (John Lindenstrauss) e traduzido/corrigido <code>"Criate"</code> (na Fig. 1 do PDF) para <code>"Criar"</code>.</li>
+          <li><strong>Figura 1 redesenhada em português (<a href="#sec-visao-sweep">Cap. 1.3</a>):</strong> diagrama SVG limpo em PT-BR preservando integralmente as etapas, o ramo paralelo da base ortonormal e a ordem lógica do fluxograma original.</li>
+          <li>
+            <strong>Trechos do artigo intencionalmente omitidos nesta edição didática:</strong>
+            <ul>
+              <li><span data-omitido="estudo1-taxonomia"><strong>Detalhamento taxonômico extenso do Estudo 1:</strong> análises individuais de clados de primatas (<em>Platyrrhini</em>, <em>Catarrhini</em>, <em>Cebidae</em>) e árvore global completa mitocondrial de 8.426 organismos.</span></li>
+              <li><span data-omitido="test-set-acessos"><strong>Listas completas e links FTP de <em>Test set</em>:</strong> endereços completos de download e tabelas suplementares individuais de números de acesso das 8.426 mitocôndrias e 10.324 bactérias.</span></li>
+              <li><span data-omitido="fig3-arvores"><strong>Figura 3 completa (árvores de 41 mamíferos):</strong> reprodução gráfica lado a lado das topologias completas de Clustal Omega e SWeeP (mantendo apenas o resumo quantitativo em Cap. 4.1).</span></li>
+              <li><span data-omitido="estudo2-taxonomia"><strong>Análise taxonômica detalhada do Estudo 2:</strong> discussão filogenética detalhada dos grandes clados na árvore bacteriana completa de 10.324 genomas.</span></li>
+              <li><span data-omitido="fig4bc-organismos"><strong>Figura 4b–c e Figura 5 completas:</strong> reprodução integral da matriz de distâncias numéricas das 6 cepas bacterianas, do dendrograma nominal da Fig. 4c e do gráfico completo de dispersão PCA (Fig. 5).</span></li>
+              <li><span data-omitido="creditos-demais"><strong>Agradecimentos institucionais, financiamento detalhado e conflitos de interesse:</strong> seções textuais completas de <em>Acknowledgements</em>, <em>Author contributions</em>, <em>Competing interests</em> e referências completas 1–38 (referenciadas no texto conforme aplicável).</span></li>
+              <li><span data-omitido="suplementar"><strong>Material suplementar externo:</strong> Supplementary Tables S1–S5 e Supplementary Figures S1–S5 hospedados separadamente pela editora.</span></li>
+            </ul>
+          </li>
+          <li>
+            <strong>Acréscimos didáticos e operacionais originais desta edição (<span class="provenance-pill" data-provenance="guia">Guia UFPR</span>):</strong>
+            <ul>
+              <li>Introdução à faixa <em>Twilight zone</em> (<code>0%–25%</code> de identidade) como contextualização didática da baixa identidade (<a href="#sec-alignment-free">Cap. 1.2</a>).</li>
+              <li>Notação assintótica <code>O(·)</code> e estimativa quadrática <code>O(N² L²)</code> de custo entre pares de sequências (<a href="#sec-problema-biologico">Cap. 1.1</a>).</li>
+              <li>Citações contextuais ao MUSCLE e discussões didáticas gerais do Clustal fora dos resultados comparativos exclusivos do Cap. 4.1 (<a href="#sec-problema-biologico">Cap. 1.1</a> e <a href="#quadro-llm">4.2</a>).</li>
+              <li>Nomeação didática explícita de matrizes de substituição clássicas (BLOSUM / PAM) onde o artigo cita genericamente <em>substitution matrices</em> (<a href="#sec-problema-biologico">Cap. 1.1</a>).</li>
+              <li>Conceito didático de <strong>sintenia</strong> (<a href="#aprf-sintenia">#aprf-sintenia</a>), identificador programático <code>V_MAP</code> e alerta explícito contra ordenação alfabética A–Z da tabela <em>V</em> (<a href="#sec-palavras-espacadas">Cap. 2.2</a>).</li>
+              <li>Lista explícita de caracteres não canônicos (<code>X, B, Z, *, U, O</code>) e regra estrita de descarte de janelas que os cruzem inclusive em posições <code>bit 0</code> (<a href="#sec-entrada-multifasta">Cap. 2.1</a>).</li>
+              <li>Convenção didática <code>bit 1</code> / <code>bit 0</code> para posições ativas vs. ignoradas na máscara, definida em <a href="#sec-visao-sweep">Cap. 1.3</a>.</li>
+              <li>Análise de precisão <code>Float64</code> (53 bits / <code>2⁵³</code>), produto de primoriais (13 vs. 14 primeiros primos) e forma estável por <code>exp</code>/<code>ln</code> para <em>M<sub>r</sub></em> (<a href="#sec-matrizes-mr-mb">Cap. 2.3</a>).</li>
+              <li>Aprofundamento de ortonormalização de Gram–Schmidt e esclarecimento explícito de que SVD sobre <em>B</em> ≠ PCA dos proteomas (<a href="#aprf-gram-schmidt">Cap. 3.1</a>).</li>
+              <li>Modelo analítico de saturação <span data-tex="1 - e^{-n/u}">1 - e^(-n/u)</span> (<a href="#ext-mascara">#ext-mascara</a>), discussão de limites em DNA/RNA e viés de comprimento (<a href="#quadro-llm">Cap. 4.2</a>), mais o quadro comparativo de 5 eixos entre SWeeP e pLMs/LLMs (<code>ESM-2</code>, <code>Qwen</code>, <code>GPT</code>).</li>
+              <li>Escolha didática <code>v<sub>sim</sub> = 8</code> no simulador, fator compensatório <code>√(u/v) ≈ 141,4</code> e discussão da distorção típica <code>√(2/v)</code> (<a href="#lab-jl">Cap. 3.1</a>).</li>
+              <li>Todos os seis blocos de nivelamento (<code>#niv-*</code>), os dois simuladores interativos (<code>#lab-jl</code> e <code>#sim-sweep</code>), o guia operacional e tabela de diagnóstico (<a href="#guia-pratico">Cap. 4.3</a>) e os blocos modulares verificáveis em Python 3 (<a href="#sec-python">Cap. 4.4</a>).</li>
+            </ul>
+          </li>
+        </ol>
+
+        <h4>Notas de notação adotadas pelo guia</h4>
+        <p>
+          <span class="provenance-pill" data-provenance="guia">Guia UFPR</span>
+          Os pontos abaixo não constituem erros do PDF original, que é internamente consistente; são convenções de clareza adotadas neste livro para evitar ambiguidades visuais durante o aprendizado:
+        </p>
+        <ul>
+          <li><code>g</code> vs. <code>γ</code> (Cap. 2.2): <code>g</code> designa a <em>região</em> central ignorada entre <code>p</code> e <code>q</code>, e <code>γ</code> o seu <em>comprimento</em> (<code>α, β, γ</code> são os comprimentos de <code>p, q, g</code>).</li>
+          <li><code>q</code> vs. <code>c_j</code> (Cap. 2.2): no PDF, <code>q</code> aparece como índice da Eq. 3 e também como sufixo na Eq. 5; no livro, <code>#eq-3</code> usa <code>c_j</code> (<code>j = 1…r</code>) para evitar colisão visual.</li>
+          <li><code>ε<sub>primo</sub></code> vs. <code>ε<sub>JL</sub></code> (Cap. 2.3–2.4): subscritos distintos separam o expoente posicional da média geométrica da tolerância de distorção do Lema JL.</li>
+          <li><code>(X, Y)</code> e <code>W</code> (Cap. 2.3): <code>X</code> indexa linha e <code>Y</code> indexa coluna (linearização coluna-primeiro <code>(Y−1)·20^α + (X−1)</code>); <code>W</code> é tratado como vetor-linha.</li>
+          <li><code>s</code> vs. <code>v</code> (Cap. 2.4): <code>s</code> (subscrito em <code>R_s, W_s</code>) e <code>v</code> (dimensão <code>u × v</code>) designam o mesmo parâmetro (<code>s = v = 600</code> em produção).</li>
+          <li>Sobrecarga contextual de <code>S / S_i</code> (sequência no artigo Eq. 1, 5, 7, 8 vs. suporte de índices ativos <code>fortranIndex</code> em <code>W · R_s</code> e <code>|S_i △ S_j|</code>) e de <code>N</code> (código na Eq. 4, contagem de sequências em <code>O(N² L²)</code> e vetores no Lab JL vs. <code>n_seq</code> na calculadora de saturação).</li>
+          <li><em>"Quasi-orthonormal"</em> (Cap. 2.4): mantido o registro da terminologia do artigo na prosa, esclarecendo que a matriz produzida por SVD econômica é exatamente ortonormal.</li>
+        </ul>
       </section>
       </section>
     </main>
   </div>
 
   <footer class="book-footer">
-    <strong>SWeeP Interactive Book</strong> · Material didático offline baseado em De Pierri et al. (<em>Scientific Reports</em> 10:91, 2020, DOI <code>10.1038/s41598-019-55627-4</code>, <a href="#sec-licenca-ccby">CC BY 4.0</a> · UFPR).
+    <strong>SWeeP Interactive Book</strong> · Obra didática offline (UFPR) adaptada de De Pierri et al. (<em>Scientific Reports</em> 10:91, 2020, DOI <code>10.1038/s41598-019-55627-4</code>) sob licença <a href="#sec-licenca-ccby">CC BY 4.0 · Atribuição, modificações e licença</a>.
   </footer>
 </body>
 </html>
