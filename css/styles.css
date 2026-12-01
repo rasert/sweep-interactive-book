@@ -1234,3 +1234,10 @@ input[type="range"]:focus-visible {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Nota curta dentro de cartões de equação (separa a forma publicada das formas do guia) */
+.math-card .math-note {
+  margin: 0.6rem 0 0.2rem;
+  font-size: 0.9rem;
+  color: var(--ink-muted);
+}

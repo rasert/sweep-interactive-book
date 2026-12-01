@@ -469,7 +469,7 @@
       });
 
       if (meanDegEl) meanDegEl.textContent = formatPt(res.angleHistogram.meanDeg, 1) + '°';
-      if (orthoErrEl) orthoErrEl.textContent = res.orthogonalityMaxError.toExponential(1);
+      if (orthoErrEl) orthoErrEl.textContent = res.orthogonalityMaxError.toExponential(1).replace('.', ',');
       if (withinBandEl) withinBandEl.textContent = formatPt(res.withinBandFraction * 100, 1) + '%';
       if (scaleFactorEl) scaleFactorEl.textContent = formatPt(res.scaleFactorSqrtUOverV, 2) + '×';
 
@@ -609,7 +609,7 @@
       if (st.stage === 'distances') {
         return {
           badge: 'Bloco 5/6 · Matriz de Distâncias Euclidianas em R^8',
-          text: 'Comparamos os 4 proteomas projetados (Seq A..D). Observe que d(Seq A, Seq C) = 0,000000 (invariância à ordem dos peptídeos) e d(Seq A, Seq B) = 0,015718 reflete a mutação no bit 0.'
+          text: 'Comparamos os 4 proteomas projetados (Seq A..D). Observe que d(Seq A, Seq C) = 0,000000 (invariância à ordem dos peptídeos) e d(Seq A, Seq B) = 0,015718 reflete a mutação, que cai no bit 0 da primeira janela mas em posições bit 1 das janelas seguintes.'
         };
       }
       var mergeIdx = st.step - 10;
@@ -1228,8 +1228,8 @@
 
     var alertMessages = {
       ok: 'Regime saudável: matriz esparsa bem comportada e memória moderada para B (u × 600).',
-      warn: 'Atenção operacional: ocupação elevada ou matriz B (u × 600) ≥ 1 GiB — avalie ampliar a máscara ou reservar RAM.',
-      critical: 'Regime crítico (colisão alta): a ocupação ultrapassou 50% das células; amplie o número de bits ativos da máscara.'
+      warn: 'Atenção: ocupação estimada elevada (modelo uniforme) ou matriz B (u × 600) ≥ 1 GiB — confira a RAM disponível.',
+      critical: 'Ocupação estimada a partir de 50% pelo modelo uniforme (só ordem de grandeza). Em proteínas o modelo provavelmente superestima a ocupação: o perfil bacteriano didático com 11011 é análogo ao cenário do artigo, que obteve bons resultados; em DNA/RNA, considere máscaras com mais posições lidas.'
     };
 
     function formatRamIec(mib) {
