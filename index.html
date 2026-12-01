@@ -931,41 +931,60 @@
         </p>
 
         <div class="lab-panel" data-widget="jl-lab">
-          <p style="font-size: 0.92rem; color: var(--ink-muted);">
-            Arraste os controles abaixo para ver dois fenômenos que não aparecem em 2D/3D: (1) ao aumentar <strong>u</strong>, os ângulos entre vetores aleatórios concentram-se em <strong>90°</strong>; (2) ao aumentar <strong>v</strong>, as razões de distância concentram-se dentro da faixa verde <code>[1 − ε<sub>JL</sub>, 1 + ε<sub>JL</sub>]</code>. <em>(Para bandas estreitas como ε<sub>JL</sub> ≤ 0,15 alcançarem cobertura quase total, são necessárias dimensões maiores, v &gt; 48.)</em>
+          <p class="sim-stage-intro">
+            Arraste os controles para observar: (1) ao aumentar <strong>u</strong>, os ângulos concentram-se em <strong>90°</strong>; (2) ao aumentar <strong>v</strong>, as razões de distância concentram-se na faixa <code>[1 − ε<sub>JL</sub>, 1 + ε<sub>JL</sub>]</code>. <em>(Para bandas ε<sub>JL</sub> ≤ 0,15 quase totais, exige-se v &gt; 48.)</em>
           </p>
 
-          <div class="sliders-grid">
-            <div class="slider-field">
-              <div class="slider-head">
-                <label for="jl-u">Dimensão original (u)</label>
-                <span class="slider-val" data-jl-val="u">200</span>
+          <div class="sim-controls-slot" data-sim-slot="jl-lab">
+            <div class="sim-controls-deck" data-sim-deck="jl-lab">
+              <div class="sim-rail-head">
+                <span class="sim-rail-kicker">Controles · Lab JL</span>
               </div>
-              <input id="jl-u" type="range" min="3" max="500" step="1" value="200" data-jl-param="u">
-            </div>
 
-            <div class="slider-field">
-              <div class="slider-head">
-                <label for="jl-v">Dimensão projetada (v &lt; u)</label>
-                <span class="slider-val" data-jl-val="v">24</span>
-              </div>
-              <input id="jl-v" type="range" min="2" max="48" step="1" value="24" data-jl-param="v">
-            </div>
+              <div class="sliders-grid">
+                <div class="slider-field">
+                  <div class="slider-head">
+                    <label for="jl-u">Dimensão original (u)</label>
+                    <span class="slider-val" data-jl-val="u">200</span>
+                  </div>
+                  <input id="jl-u" type="range" min="3" max="500" step="1" value="200" data-jl-param="u">
+                </div>
 
-            <div class="slider-field">
-              <div class="slider-head">
-                <label for="jl-n">Número de vetores (N)</label>
-                <span class="slider-val" data-jl-val="n">20</span>
-              </div>
-              <input id="jl-n" type="range" min="6" max="30" step="1" value="20" data-jl-param="n">
-            </div>
+                <div class="slider-field">
+                  <div class="slider-head">
+                    <label for="jl-v">Dimensão projetada (v &lt; u)</label>
+                    <span class="slider-val" data-jl-val="v">24</span>
+                  </div>
+                  <input id="jl-v" type="range" min="2" max="48" step="1" value="24" data-jl-param="v">
+                </div>
 
-            <div class="slider-field">
-              <div class="slider-head">
-                <label for="jl-eps">Tolerância da banda (ε<sub>JL</sub>)</label>
-                <span class="slider-val" data-jl-val="eps">0,25</span>
+                <div class="slider-field">
+                  <div class="slider-head">
+                    <label for="jl-n">Número de vetores (N)</label>
+                    <span class="slider-val" data-jl-val="n">20</span>
+                  </div>
+                  <input id="jl-n" type="range" min="6" max="30" step="1" value="20" data-jl-param="n">
+                </div>
+
+                <div class="slider-field">
+                  <div class="slider-head">
+                    <label for="jl-eps">Tolerância da banda (ε<sub>JL</sub>)</label>
+                    <span class="slider-val" data-jl-val="eps">0,25</span>
+                  </div>
+                  <input id="jl-eps" type="range" min="0.05" max="0.50" step="0.01" value="0.25" data-jl-param="eps">
+                </div>
               </div>
-              <input id="jl-eps" type="range" min="0.05" max="0.50" step="0.01" value="0.25" data-jl-param="eps">
+
+              <div class="jl-preset-row">
+                <div class="jl-presets-group" role="group" aria-label="Cenários rápidos do Lab JL">
+                  <button type="button" class="ctrl-btn" data-jl-preset="200,4">Cenário A: u = 200, v = 4 (pouquíssimas dimensões)</button>
+                  <button type="button" class="ctrl-btn" data-jl-preset="500,48">Cenário B: u = 500, v = 48 (mais dimensões)</button>
+                </div>
+                <button type="button" class="ctrl-btn" data-testid="jl-reset">Restaurar padrões (u=200, v=24)</button>
+              </div>
+              <p class="sim-deck-note">
+                Os cenários rápidos alteram apenas <strong>u</strong> e <strong>v</strong> (preservando <strong>N</strong> e ε<sub>JL</sub>) para contrastar uma projeção apertada com uma folgada.
+              </p>
             </div>
           </div>
 
@@ -988,17 +1007,6 @@
             </div>
           </div>
 
-          <div class="jl-preset-row">
-            <div class="jl-presets-group" role="group" aria-label="Cenários rápidos do Lab JL">
-              <button type="button" class="ctrl-btn" data-jl-preset="200,4">Cenário A: u = 200, v = 4 (pouquíssimas dimensões)</button>
-              <button type="button" class="ctrl-btn" data-jl-preset="500,48">Cenário B: u = 500, v = 48 (mais dimensões)</button>
-            </div>
-            <button type="button" class="ctrl-btn" data-testid="jl-reset">Restaurar padrões (u=200, v=24)</button>
-          </div>
-          <p style="font-size: 0.85rem; color: var(--ink-muted);">
-            Os cenários rápidos alteram apenas <strong>u</strong> e <strong>v</strong> (preservando <strong>N</strong> e ε<sub>JL</sub>) para contrastar uma projeção muito apertada com uma folgada.
-          </p>
-
           <div class="charts-grid">
             <div class="chart-card">
               <h4>1. Concentração Angular perto de 90° em R^u</h4>
@@ -1020,40 +1028,48 @@
           Abaixo você acompanha cada passo computacional das <a href="#eq-1">Equações 1</a> a <a href="#eq-9">9</a> e do agrupamento UPGMA em quatro proteomas curados de dois peptídeos cada: <strong>Seq A</strong> (referência: <code>MLAKVGR</code> e <code>FPTWYCD</code>), <strong>Seq B</strong> (mutação pontual <code>A→E</code> na posição central ignorada <code>bit 0</code> da primeira janela <code>MLAKV</code>/<code>MLEKV</code>, preservando <code>4/6</code> palavras espaçadas <code>11011</code> enquanto atinge posições <code>bit 1</code> das janelas deslizantes seguintes), <strong>Seq C</strong> (mesmos peptídeos em ordem invertida, testando invariância à sintenia quando <code>ε<sub>primo</sub> = 0</code>) e <strong>Seq D</strong> (grupo externo divergente). Ao clicar em células do mapa esparso <em>M<sub>b</sub></em>, o painel decodifica o par via <code>f⁻¹</code> (<a href="#eq-4">Eq. 4</a>); abaixo do simulador, duas abas permanecem isoladas para explorar máscaras/saturação (<a href="#ext-mascara">calculadora de máscara</a>) e quebra de sintenia com <code>ε<sub>primo</sub> &gt; 0</code> (<a href="#ext-mr-epsilon">aba de peso posicional</a>).
         </p>
         <div class="lab-panel" data-widget="sweep-sim">
-          <div class="sim-toolbar">
-            <div class="case-pills" role="group" aria-label="Selecionar caso curado">
-              <button type="button" class="pill-btn active" data-sweep-case="SeqA" aria-pressed="true">Seq A (Ref)</button>
-              <button type="button" class="pill-btn" data-sweep-case="SeqB" aria-pressed="false">Seq B (Mutação bit 0)</button>
-              <button type="button" class="pill-btn" data-sweep-case="SeqC" aria-pressed="false">Seq C (Sintenia)</button>
-              <button type="button" class="pill-btn" data-sweep-case="SeqD" aria-pressed="false">Seq D (Outgroup)</button>
+          <div class="sim-controls-slot" data-sim-slot="sweep-sim">
+            <div class="sim-controls-deck" data-sim-deck="sweep-sim">
+              <div class="sim-rail-head">
+                <span class="sim-rail-kicker">Controles · SWeeP</span>
+                <strong data-testid="sweep-step-label" aria-live="polite">Passo 0 / 12</strong>
+              </div>
+
+              <div class="sim-toolbar">
+                <div class="case-pills" role="group" aria-label="Selecionar caso curado">
+                  <button type="button" class="pill-btn active" data-sweep-case="SeqA" aria-pressed="true">Seq A (Ref)</button>
+                  <button type="button" class="pill-btn" data-sweep-case="SeqB" aria-pressed="false">Seq B (Mutação bit 0)</button>
+                  <button type="button" class="pill-btn" data-sweep-case="SeqC" aria-pressed="false">Seq C (Sintenia)</button>
+                  <button type="button" class="pill-btn" data-sweep-case="SeqD" aria-pressed="false">Seq D (Outgroup)</button>
+                </div>
+
+                <div class="transport-btns">
+                  <button type="button" class="ctrl-btn" data-testid="sweep-prev">Passo anterior</button>
+                  <button type="button" class="ctrl-btn primary" data-testid="sweep-next">Próximo passo</button>
+                  <button type="button" class="ctrl-btn" data-testid="sweep-play" aria-pressed="false">Reproduzir</button>
+                  <button type="button" class="ctrl-btn" data-testid="sweep-reset">Reiniciar</button>
+                </div>
+              </div>
+
+              <div class="sweep-jumps-bar" role="group" aria-label="Saltar para um marco do simulador">
+                <span class="jumps-label">Ir direto para:</span>
+                <button type="button" class="pill-btn" data-sweep-jump="0" aria-pressed="false">Passo 0 · Janelas</button>
+                <button type="button" class="pill-btn" data-sweep-jump="6" aria-pressed="false">Passo 6 · M<sub>b</sub></button>
+                <button type="button" class="pill-btn" data-sweep-jump="7" aria-pressed="false">Passo 7 · W</button>
+                <button type="button" class="pill-btn" data-sweep-jump="8" aria-pressed="false">Passo 8 · W<sub>s</sub></button>
+                <button type="button" class="pill-btn" data-sweep-jump="9" aria-pressed="false">Passo 9 · Distâncias</button>
+                <button type="button" class="pill-btn" data-sweep-jump="10" aria-pressed="false">Passo 10 · UPGMA</button>
+              </div>
+
+              <div class="sim-step-row">
+                <span class="sim-step-legend">0–5: Janela 11011 · 6: M<sub>b</sub> · 7: W · 8: W<sub>s</sub> · 9: Distâncias · 10–12: UPGMA</span>
+              </div>
+
+              <div class="sim-narration" data-testid="sweep-narration"></div>
             </div>
-
-            <div class="transport-btns">
-              <button type="button" class="ctrl-btn" data-testid="sweep-prev">Passo anterior</button>
-              <button type="button" class="ctrl-btn primary" data-testid="sweep-next">Próximo passo</button>
-              <button type="button" class="ctrl-btn" data-testid="sweep-play" aria-pressed="false">Reproduzir</button>
-              <button type="button" class="ctrl-btn" data-testid="sweep-reset">Reiniciar</button>
-            </div>
           </div>
 
-          <div class="sweep-jumps-bar" role="group" aria-label="Saltar para um marco do simulador">
-            <span style="font-size: 0.82rem; font-weight: 700; color: var(--ink-muted);">Ir direto para:</span>
-            <button type="button" class="pill-btn" data-sweep-jump="0" aria-pressed="false">Passo 0 · Janelas</button>
-            <button type="button" class="pill-btn" data-sweep-jump="6" aria-pressed="false">Passo 6 · M<sub>b</sub></button>
-            <button type="button" class="pill-btn" data-sweep-jump="7" aria-pressed="false">Passo 7 · W</button>
-            <button type="button" class="pill-btn" data-sweep-jump="8" aria-pressed="false">Passo 8 · W<sub>s</sub></button>
-            <button type="button" class="pill-btn" data-sweep-jump="9" aria-pressed="false">Passo 9 · Distâncias</button>
-            <button type="button" class="pill-btn" data-sweep-jump="10" aria-pressed="false">Passo 10 · UPGMA</button>
-          </div>
-
-          <div class="sim-step-row">
-            <strong data-testid="sweep-step-label" aria-live="polite" style="color: var(--plum); font-size: 0.95rem;">Passo 0 / 12</strong>
-            <span style="font-size: 0.82rem; color: var(--ink-muted);">0–5: Janela 11011 · 6: Matriz M_b · 7: Vetor W · 8: Projeção W_s · 9: Distâncias · 10–12: UPGMA</span>
-          </div>
-
-          <div class="sim-narration" data-testid="sweep-narration"></div>
-
-          <div class="stage-svg-box" style="margin-bottom: 1rem;">
+          <div class="stage-svg-box sim-peptides-box">
             <h4>Peptídeos do Proteoma &amp; Comparação de Sobrevivência (<code>11011</code> vs. <code>11111</code>)</h4>
             <div data-testid="sweep-window-panel"></div>
           </div>
@@ -1089,8 +1105,8 @@
                   <tbody data-testid="sweep-dist-tbody"></tbody>
                 </table>
               </div>
-              <p style="font-size: 0.82rem; color: var(--ink-muted); margin-bottom: 0;">
-                Em 160.000D, <code>d(A, C) = 0</code>, <code>d(A, B) = 2,0</code> e <code>d({A,B,C}, D) = √12 ≈ 3,464</code>. Neste exemplo específico (semente 42), a ordem relativa se mantém após projetar para 8D — sem garantia geral em <code>v = 8</code> (ver Cap. 3.1).
+              <p class="sim-dist-note">
+                Em 160.000D, <code>d(A, C) = 0</code>, <code>d(A, B) = 2,0</code> e <code>d({A,B,C}, D) = √12 ≈ 3,464</code>. Sem garantia geral em <code>v = 8</code> (Cap. 3.1).
               </p>
             </div>
 
@@ -1716,6 +1732,8 @@ dist_matrix, z_upgma = cluster_upgma(w_s)</pre>
       </section>
       </section>
     </main>
+
+    <aside class="sim-controls-rail" aria-label="Controles do simulador" aria-hidden="true" data-active-sim=""></aside>
   </div>
 
   <footer class="book-footer">

@@ -663,8 +663,11 @@
         return row;
       }
 
-      windowPanelEl.appendChild(buildPeptideRow(pep0, 0));
-      windowPanelEl.appendChild(buildPeptideRow(pep1, 1));
+      var stripsRow = document.createElement('div');
+      stripsRow.className = 'pep-strips-row';
+      stripsRow.appendChild(buildPeptideRow(pep0, 0));
+      stripsRow.appendChild(buildPeptideRow(pep1, 1));
+      windowPanelEl.appendChild(stripsRow);
 
       var cmp = document.createElement('div');
       cmp.className = 'decode-banner';
@@ -1327,7 +1330,7 @@
       var fallback = null;
       for (var i = 0; i < candidates.length; i++) {
         var el = candidates[i];
-        if (el.closest('details, [hidden]')) continue;
+        if (el.closest('details, [hidden], .sim-controls-rail')) continue;
         var rect = el.getBoundingClientRect();
         if (rect.width <= 0 || rect.height <= 0) continue;
         if (rect.top >= 0 && rect.top < window.innerHeight) {
@@ -1377,6 +1380,7 @@
       }
       if (typeof refreshProgress === 'function') refreshProgress();
       if (typeof refreshSpy === 'function') refreshSpy();
+      window.dispatchEvent(new CustomEvent('sweep:layout'));
     }
 
     if (btnIni) {
@@ -1396,6 +1400,7 @@
       syncFromDom();
       if (typeof refreshProgress === 'function') refreshProgress();
       if (typeof refreshSpy === 'function') refreshSpy();
+      window.dispatchEvent(new CustomEvent('sweep:layout'));
     }, true);
 
     syncFromDom();
@@ -1441,6 +1446,7 @@
       if (typeof syncReadingMode === 'function') syncReadingMode();
       if (typeof refreshProgress === 'function') refreshProgress();
       if (typeof refreshSpy === 'function') refreshSpy();
+      window.dispatchEvent(new CustomEvent('sweep:layout'));
     }
 
     document.addEventListener('click', function (ev) {
@@ -1457,9 +1463,102 @@
       target.scrollIntoView({ block: 'start', behavior: 'instant' });
       if (typeof refreshProgress === 'function') refreshProgress();
       if (typeof refreshSpy === 'function') refreshSpy();
+      window.dispatchEvent(new CustomEvent('sweep:layout'));
     });
 
     return openTargetContainers;
+  }
+
+  /* 8. Barra lateral direita contextual para os simuladores (>= 1280px) */
+  function initSimulatorRail() {
+    var rail = document.querySelector('.sim-controls-rail');
+    var entries = ['jl-lab', 'sweep-sim'].map(function (key) {
+      return {
+        key: key,
+        widget: document.querySelector('[data-widget="' + key + '"]'),
+        slot: document.querySelector('[data-sim-slot="' + key + '"]'),
+        deck: document.querySelector('[data-sim-deck="' + key + '"]')
+      };
+    }).filter(function (item) {
+      return item.widget && item.slot && item.deck;
+    });
+
+    if (!rail || entries.length === 0) return function () {};
+
+    var mql = window.matchMedia ? window.matchMedia('(min-width: 1280px)') : null;
+    var rafPending = false;
+
+    function computeVisiblePx(el) {
+      var r = el.getBoundingClientRect();
+      if (r.height <= 0 || r.width <= 0) return { px: 0, ratio: 0 };
+      var top = Math.max(0, r.top);
+      var bottom = Math.min(window.innerHeight, r.bottom);
+      var px = Math.max(0, bottom - top);
+      return { px: px, ratio: px / r.height };
+    }
+
+    function syncRail() {
+      var wide = mql ? mql.matches : window.innerWidth >= 1280;
+      if (!wide) {
+        entries.forEach(function (item) {
+          item.deck.hidden = false;
+          if (item.deck.parentNode !== item.slot) {
+            item.slot.appendChild(item.deck);
+          }
+        });
+        rail.setAttribute('data-active-sim', '');
+        rail.setAttribute('aria-hidden', 'true');
+        return;
+      }
+
+      var best = null;
+      var bestScore = 0;
+      entries.forEach(function (item) {
+        if (item.deck.parentNode !== rail) {
+          rail.appendChild(item.deck);
+        }
+        var vis = computeVisiblePx(item.widget);
+        if (vis.px >= 60 && vis.ratio >= 0.12 && vis.px > bestScore) {
+          bestScore = vis.px;
+          best = item;
+        }
+      });
+
+      var activeKey = best ? best.key : '';
+      entries.forEach(function (item) {
+        item.deck.hidden = item.key !== activeKey;
+      });
+      rail.setAttribute('data-active-sim', activeKey);
+      rail.setAttribute('aria-hidden', activeKey ? 'false' : 'true');
+    }
+
+    function scheduleSync() {
+      if (rafPending) return;
+      rafPending = true;
+      window.requestAnimationFrame(function () {
+        rafPending = false;
+        syncRail();
+      });
+    }
+
+    if (typeof window.IntersectionObserver === 'function') {
+      var observer = new window.IntersectionObserver(scheduleSync, {
+        threshold: [0, 0.05, 0.12, 0.25, 0.5, 0.75, 1]
+      });
+      entries.forEach(function (item) { observer.observe(item.widget); });
+    }
+
+    window.addEventListener('scroll', scheduleSync, { passive: true });
+    window.addEventListener('resize', syncRail, { passive: true });
+    window.addEventListener('sweep:layout', scheduleSync);
+    if (mql) {
+      if (typeof mql.addEventListener === 'function') mql.addEventListener('change', syncRail);
+      else if (typeof mql.addListener === 'function') mql.addListener(syncRail);
+    }
+    document.addEventListener('toggle', scheduleSync, true);
+
+    syncRail();
+    return syncRail;
   }
 
   document.addEventListener('DOMContentLoaded', function () {
@@ -1476,6 +1575,7 @@
     initSweepSimulator();
     initStage4Extensions();
     initCopyButtons();
+    var syncSimRail = initSimulatorRail();
 
     var initialTarget = resolveHashTarget(window.location.hash);
     if (initialTarget) {
@@ -1484,6 +1584,8 @@
     }
     refreshProgress();
     refreshSpy();
+    syncSimRail();
+    window.addEventListener('hashchange', syncSimRail);
 
     if (typeof performance !== 'undefined' && typeof performance.mark === 'function') {
       performance.mark('sweep:init-end');
@@ -1496,6 +1598,7 @@
       document.fonts.ready.then(function () {
         refreshProgress();
         refreshSpy();
+        syncSimRail();
       });
     }
   });

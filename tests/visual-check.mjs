@@ -1293,10 +1293,11 @@ async function main() {
       }
     }
 
-    // 5.5 Narração do simulador (passos 0..12, Bloco X/6, zero Estágio em #parte-3)
+    // 5.5 Narração do simulador (passos 0..12, Bloco X/6, zero Estágio em #parte-3 e .sim-controls-rail)
     await coldLoad();
     const narrationRes = await cdp.eval(`(() => {
       const p3 = document.querySelector('#parte-3');
+      const rail = document.querySelector('.sim-controls-rail');
       document.querySelector('[data-sweep-jump="0"]')?.click();
       const stepLogs = [];
       for (let s = 0; s <= 12; s++) {
@@ -1304,7 +1305,8 @@ async function main() {
         const narEls = document.querySelectorAll('.sim-narration');
         const badge = document.querySelector('.sim-narration .sim-step-badge')?.textContent || '';
         const text = document.querySelector('.sim-narration')?.textContent || '';
-        const hasEstagio = /est[áa]gio/i.test(p3.textContent);
+        const combined = (p3 ? p3.textContent : '') + ' ' + (rail ? rail.textContent : '');
+        const hasEstagio = /est[áa]gio/i.test(combined);
         stepLogs.push({ s, narCount: narEls.length, badge, text, hasEstagio });
       }
       return stepLogs;
@@ -1642,8 +1644,194 @@ async function main() {
       ok('README.md sincronizado (referencia CANON e npm run test:visual; zero Estágio/Alerta/contagens fixas)');
     }
 
-    // Bloco 9: Erros de runtime e tráfego externo
-    section('Bloco 9 — Erros de runtime e isolamento offline');
+    // Bloco 9 — Simuladores 100% no viewport sem rolagem e barra contextual direita
+    section('Bloco 9 — Simuladores no viewport sem rolagem e barra contextual direita');
+    for (const [w, h] of [[1280, 720], [1440, 900], [1920, 1080]]) {
+      await setViewport(w, h);
+      await coldLoad();
+
+      // 9.1 Barra contextual oculta em capítulos textuais
+      for (const proseSel of ['#sec-problema-biologico', '#sec-resultados-artigo']) {
+        await cdp.eval(`document.querySelector('${proseSel}')?.scrollIntoView({ block: 'start', behavior: 'instant' })`);
+        await rafs();
+        const hiddenState = await cdp.eval(`(() => {
+          const rail = document.querySelector('.sim-controls-rail');
+          if (!rail) return { missing: true };
+          const cs = getComputedStyle(rail);
+          return {
+            activeSim: rail.getAttribute('data-active-sim'),
+            ariaHidden: rail.getAttribute('aria-hidden'),
+            visibility: cs.visibility,
+            opacity: cs.opacity
+          };
+        })()`);
+        if (hiddenState.missing || hiddenState.activeSim !== '' || hiddenState.ariaHidden !== 'true' || hiddenState.visibility !== 'hidden') {
+          fail(`${w}×${h} barra contextual visível fora dos simuladores em ${proseSel}: ${JSON.stringify(hiddenState)}`);
+        }
+      }
+
+      // 9.2 Lab JL (padrão e presets) 100% dentro do viewport + barra direita ativa
+      await cdp.eval(`(() => {
+        const el = document.querySelector('[data-widget="jl-lab"]');
+        if (el) el.scrollIntoView({ block: 'center', behavior: 'instant' });
+      })()`);
+      await rafs();
+      for (const actionSel of [null, '[data-jl-preset="200,4"]', '[data-jl-preset="500,48"]', '[data-testid="jl-reset"]']) {
+        if (actionSel) {
+          await cdp.eval(`document.querySelector('${actionSel}')?.click()`);
+          await rafs();
+        }
+        const jlFit = await cdp.eval(`(() => {
+          const widget = document.querySelector('[data-widget="jl-lab"]');
+          const rail = document.querySelector('.sim-controls-rail');
+          const main = document.querySelector('main');
+          const deck = document.querySelector('[data-sim-deck="jl-lab"]');
+          if (!widget || !rail || !main || !deck) return { missing: true };
+          const wr = widget.getBoundingClientRect();
+          const rr = rail.getBoundingClientRect();
+          const mr = main.getBoundingClientRect();
+          const cs = getComputedStyle(rail);
+          return {
+            activeSim: rail.getAttribute('data-active-sim'),
+            ariaHidden: rail.getAttribute('aria-hidden'),
+            visibility: cs.visibility,
+            deckInRail: deck.parentElement === rail && !deck.hidden,
+            wTop: wr.top, wBottom: wr.bottom, wH: wr.height,
+            wOverflowX: widget.scrollWidth > widget.clientWidth + 1,
+            wOverflowY: widget.scrollHeight > widget.clientHeight + 2,
+            rTop: rr.top, rBottom: rr.bottom, rH: rr.height, rLeft: rr.left,
+            mRight: mr.right,
+            rOverflowY: rail.scrollHeight > rail.clientHeight + 2,
+            docOverflowX: document.documentElement.scrollWidth > window.innerWidth,
+            vpH: window.innerHeight
+          };
+        })()`);
+        if (
+          jlFit.missing ||
+          jlFit.activeSim !== 'jl-lab' ||
+          jlFit.ariaHidden !== 'false' ||
+          jlFit.visibility !== 'visible' ||
+          !jlFit.deckInRail ||
+          jlFit.rLeft < jlFit.mRight - 1 ||
+          jlFit.wTop < -1 || jlFit.wBottom > jlFit.vpH + 1 || jlFit.wH > jlFit.vpH ||
+          jlFit.rTop < 0 || jlFit.rBottom > jlFit.vpH + 1 || jlFit.rH > jlFit.vpH ||
+          jlFit.wOverflowX || jlFit.wOverflowY || jlFit.rOverflowY || jlFit.docOverflowX
+        ) {
+          fail(`${w}×${h} Lab JL (${actionSel || 'padrão'}) falhou enquadramento: ${JSON.stringify(jlFit)}`);
+        }
+      }
+
+      // 9.3 Simulador SWeeP (4 casos × 13 passos + clique em célula M_b) 100% dentro do viewport
+      await cdp.eval(`(() => {
+        const el = document.querySelector('[data-widget="sweep-sim"]');
+        if (el) el.scrollIntoView({ block: 'center', behavior: 'instant' });
+      })()`);
+      await rafs();
+      const sweepFitErrors = await cdp.eval(`(() => {
+        const errs = [];
+        const widget = document.querySelector('[data-widget="sweep-sim"]');
+        const rail = document.querySelector('.sim-controls-rail');
+        const main = document.querySelector('main');
+        const deck = document.querySelector('[data-sim-deck="sweep-sim"]');
+        if (!widget || !rail || !main || !deck) return ['elementos ausentes'];
+
+        const checkCurrent = (tag) => {
+          const wr = widget.getBoundingClientRect();
+          const rr = rail.getBoundingClientRect();
+          const mr = main.getBoundingClientRect();
+          const cs = getComputedStyle(rail);
+          const vpH = window.innerHeight;
+          const panels = [
+            '[data-testid="sweep-window-panel"]',
+            '[data-testid="sweep-matrix-svg"]',
+            '[data-testid="sweep-ws-svg"]',
+            '[data-testid="sweep-dist-tbody"]',
+            '[data-testid="sweep-tree-svg"]'
+          ].map((s) => {
+            const el = document.querySelector(s);
+            const r = el ? el.getBoundingClientRect() : null;
+            return { s, ok: !!r && r.height > 0 && r.bottom <= vpH + 1 && r.top >= -1 };
+          });
+          if (
+            rail.getAttribute('data-active-sim') !== 'sweep-sim' ||
+            rail.getAttribute('aria-hidden') !== 'false' ||
+            cs.visibility !== 'visible' ||
+            deck.parentElement !== rail ||
+            deck.hidden ||
+            rr.left < mr.right - 1 ||
+            wr.top < -1 || wr.bottom > vpH + 1 || wr.height > vpH ||
+            rr.top < 0 || rr.bottom > vpH + 1 || rr.height > vpH ||
+            widget.scrollWidth > widget.clientWidth + 1 ||
+            widget.scrollHeight > widget.clientHeight + 2 ||
+            rail.scrollHeight > rail.clientHeight + 2 ||
+            document.documentElement.scrollWidth > window.innerWidth ||
+            panels.some((p) => !p.ok)
+          ) {
+            errs.push(tag + ': ' + JSON.stringify({
+              active: rail.getAttribute('data-active-sim'),
+              wTop: Math.round(wr.top), wBot: Math.round(wr.bottom), wH: Math.round(wr.height),
+              rTop: Math.round(rr.top), rBot: Math.round(rr.bottom), rH: Math.round(rr.height),
+              vpH,
+              badPanels: panels.filter((p) => !p.ok)
+            }));
+          }
+        };
+
+        for (const cid of ['SeqA', 'SeqB', 'SeqC', 'SeqD']) {
+          document.querySelector('[data-sweep-case="' + cid + '"]')?.click();
+          for (let s = 0; s <= 12; s++) {
+            if (s === 0) document.querySelector('[data-sweep-jump="0"]')?.click();
+            else document.querySelector('[data-testid="sweep-next"]')?.click();
+            if (s === 12) {
+              const pt = document.querySelector('[data-testid="sweep-matrix-svg"] g');
+              if (pt) pt.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+            }
+            checkCurrent(cid + '#s' + s);
+          }
+        }
+        return errs;
+      })()`);
+      if (sweepFitErrors.length) {
+        fail(`${w}×${h} Simulador SWeeP estourou viewport/rail: ${sweepFitErrors.slice(0, 3).join(' | ')}`);
+      } else {
+        ok(`${w}×${h}: barra contextual e simuladores (Lab JL + SWeeP 4 casos × passos 0..12) 100% visíveis sem rolagem`);
+      }
+    }
+
+    // 9.4 Abaixo de 1280px: trilho oculto (display: none), decks retornam inline ao widget
+    for (const [w, h] of [[1024, 768], [768, 1024], [390, 844]]) {
+      await setViewport(w, h);
+      await coldLoad();
+      const inlineState = await cdp.eval(`(() => {
+        const rail = document.querySelector('.sim-controls-rail');
+        const jlDeck = document.querySelector('[data-sim-deck="jl-lab"]');
+        const sweepDeck = document.querySelector('[data-sim-deck="sweep-sim"]');
+        const grid2 = document.querySelector('[data-widget="sweep-sim"] .sim-grid-2');
+        const cols = grid2 ? getComputedStyle(grid2).gridTemplateColumns.trim().split(/\\s+/).length : 0;
+        return {
+          railDisplay: rail ? getComputedStyle(rail).display : null,
+          jlInline: !!jlDeck && !!jlDeck.closest('[data-widget="jl-lab"]') && !jlDeck.hidden,
+          sweepInline: !!sweepDeck && !!sweepDeck.closest('[data-widget="sweep-sim"]') && !sweepDeck.hidden,
+          overflowX: document.documentElement.scrollWidth > window.innerWidth,
+          grid2Cols: cols
+        };
+      })()`);
+      const wantCols = w === 1024 ? 2 : 1;
+      if (
+        inlineState.railDisplay !== 'none' ||
+        !inlineState.jlInline ||
+        !inlineState.sweepInline ||
+        inlineState.overflowX ||
+        inlineState.grid2Cols !== wantCols
+      ) {
+        fail(`${w}×${h} fallback inline falhou: ${JSON.stringify(inlineState)} (esperava grid2Cols=${wantCols})`);
+      } else {
+        ok(`${w}×${h}: trilho oculto, decks inline e ${wantCols} coluna(s) sem overflow`);
+      }
+    }
+
+    // Bloco 10: Erros de runtime e tráfego externo
+    section('Bloco 10 — Erros de runtime e isolamento offline');
     if (runtimeErrors.length) {
       for (const err of runtimeErrors) fail(err);
     } else {
