@@ -1653,7 +1653,17 @@ async function main() {
       /* ignore */
     }
     proc.kill();
-    rmSync(userDataDir, { recursive: true, force: true });
+    if (proc.exitCode === null) {
+      await new Promise((r) => {
+        proc.once('exit', r);
+        setTimeout(r, 1500);
+      });
+    }
+    try {
+      rmSync(userDataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    } catch {
+      /* ignore */
+    }
   }
 
   console.log('\n──────────────────────────────────────────────────');

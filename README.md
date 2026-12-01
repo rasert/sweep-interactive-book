@@ -1,5 +1,7 @@
 # SWeeP Interactive Book
 
+> **Acesse online via GitHub Pages:** https://rasert.github.io/sweep-interactive-book/
+
 Livro didático interativo em página única, desenvolvido como guia de *onboarding* para o laboratório de bioinformática da **UFPR**, que apresenta de forma contínua e autossuficiente a motivação biológica, a formulação matemática (Equações 1–9), os simuladores interativos e a implementação verificada em Python 3 do algoritmo **SWeeP** (*Spaced Words Projection*), baseado no artigo original de De Pierri et al. (*Scientific Reports* 10:91, 2020, DOI `10.1038/s41598-019-55627-4`) sob licença **CC BY 4.0**.
 
 ## Estrutura Narrativa e Modos de Leitura
@@ -23,7 +25,7 @@ Todas as afirmações provenientes do artigo original são diferenciadas dos acr
 O livro é uma página estática, sem CDN, sem fontes remotas e sem etapa de build. Há duas formas equivalentes de usá-lo:
 
 1. **Localmente via `file://` (sem servidor e sem flags do navegador):** dê duplo clique em `index.html` (ou abra `file:///.../sweep-interactive-book/index.html`) em qualquer navegador moderno. O KaTeX está empacotado em `vendor/katex/` com as 20 fontes `.woff2` embutidas em `data:` URI no CSS, de modo que as fórmulas renderizam offline sem bloqueio de CORS. O layout é responsivo: abaixo de `1024 px`, a barra do seletor de modo permanece fixa no topo e o sumário passa a ocupar coluna única não fixa.
-2. **Publicado no GitHub Pages:** habilite o Pages na branch desejada (raiz do repositório). O arquivo vazio `.nojekyll` desativa o processamento Jekyll para que as pastas estáticas (`css/`, `js/`, `vendor/`) sejam servidas sem filtragem.
+2. **Publicado no GitHub Pages:** acessível online em [https://rasert.github.io/sweep-interactive-book/](https://rasert.github.io/sweep-interactive-book/) (publicado a partir da raiz `/` da branch `main`). O arquivo vazio `.nojekyll` desativa o processamento Jekyll para que as pastas estáticas (`css/`, `js/`, `vendor/`) sejam servidas sem filtragem.
 
 ## Estrutura do Repositório
 
